@@ -946,7 +946,9 @@ class ReaderActivity : FragmentActivity() {
                     // Edge taps are the main way a page is turned, so e-ink has
                     // to reach this too: Readium's adapter animates by default
                     // and reads its switch once, at construction.
-                    edgeTapAdapter = EInkEdgeTapAdapter(this).also { it.animated = settings.pageTheme != ReaderPageTheme.EINK }
+                    // Qualified: unqualified, `settings` here is the navigator's
+                    // own preferences flow and has no pageTheme of ours.
+                    edgeTapAdapter = EInkEdgeTapAdapter(this).also { it.animated = this@ReaderActivity.settings.pageTheme != ReaderPageTheme.EINK }
                     addInputListener(edgeTapAdapter!!)
                     addInputListener(object : InputListener {
                         override fun onTap(event: TapEvent): Boolean {
