@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.36.7]
+### Fixed
+- **A theme change now reaches the page.** Readium applies a new theme only when a page loads, and updates an open page in place only for the font size. So the bars, the window and the warm tint changed at once while the text stayed on the previous theme until the chapter was turned — and warm tint over a dark page is the well-done turkey. Every appearance change now reloads the current page with the new theme, in both directions, without moving the reader. Every theme also names its page and text colours outright, because Readium keeps whatever an update leaves unset; that is how E-Ink's white-on-black survived a switch back to Light.
+- **The reader's own interface follows the reader's theme.** The top bar, bottom slider, appearance sheet, table of contents, search, dictionary, quotes, bookmarks, the finished card and the bookmark ribbon draw the page theme's own tones: sepia around a sepia page, white and black around an E-Ink page. Before, the reader chrome borrowed the library's light or dark scheme with your accent colour, so a sepia page sat in a near-white frame and the bookmark ribbon stayed Material purple in every theme. The reader also stops repainting the window from each overlay, so the system bars keep the page colour instead of being overwritten by the library's background.
+- **E-ink mode now reaches everything that turns a page.** Edge taps, quote jumps and bookmark jumps still animated on e-ink because they used Readium's defaults; they now turn instantly. The bars drop their shadows and their slide animation on e-ink, where both smear into grey.
+
 ## [1.36.6]
 ### Note
 - This is the stable release. It keeps the 1.36.5 fixes and aligns both user guides with the reorganised library drawer.

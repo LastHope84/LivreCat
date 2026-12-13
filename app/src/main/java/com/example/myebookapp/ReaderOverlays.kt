@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -53,13 +54,20 @@ enum class ReaderPageTheme(
     val previewBg: Color,
     val previewFg: Color,
     val windowBgInt: Int,
-    val isDarkChrome: Boolean
+    val isDarkChrome: Boolean,
+    // The bars and sheets around the page. Readium only repaints a page when it
+    // is loaded, so the chrome is the part a theme change can show at once; it
+    // has to be the theme's own tones, not the app's light or dark scheme.
+    val chromeSurface: Color,
+    val chromeOnSurface: Color
 ) {
-    LIGHT("Light", Color(0xFFFFFFFF), Color(0xFF1A1A1A), 0xFFFFFFFF.toInt(), false),
-    SEPIA("Sepia", Color(0xFFF5ECD7), Color(0xFF4A3B28), 0xFFF5ECD7.toInt(), false),
-    DARK("Dark", Color(0xFF1A1A1E), Color(0xFFE6E6E6), 0xFF1A1A1E.toInt(), true),
-    AMOLED("AMOLED", Color(0xFF000000), Color(0xFFDCDCDC), 0xFF000000.toInt(), true),
-    EINK("E-Ink", Color(0xFFFFFFFF), Color(0xFF000000), 0xFFFFFFFF.toInt(), false)
+    LIGHT("Light", Color(0xFFFFFFFF), Color(0xFF1A1A1A), 0xFFFFFFFF.toInt(), false, Color(0xFFF7F7F7), Color(0xFF1A1A1A)),
+    SEPIA("Sepia", Color(0xFFF5ECD7), Color(0xFF4A3B28), 0xFFF5ECD7.toInt(), false, Color(0xFFEADFC6), Color(0xFF4A3B28)),
+    DARK("Dark", Color(0xFF1A1A1E), Color(0xFFE6E6E6), 0xFF1A1A1E.toInt(), true, Color(0xFF121216), Color(0xFFE6E6E6)),
+    AMOLED("AMOLED", Color(0xFF000000), Color(0xFFDCDCDC), 0xFF000000.toInt(), true, Color(0xFF000000), Color(0xFFDCDCDC)),
+    // E-ink hardware draws one flat tone per pixel: no shadows, no animation,
+    // and no accent colour that turns into a smear of grey.
+    EINK("E-Ink", Color(0xFFFFFFFF), Color(0xFF000000), 0xFFFFFFFF.toInt(), false, Color(0xFFFFFFFF), Color(0xFF000000))
 }
 
 @OptIn(ExperimentalReadiumApi::class)
@@ -103,16 +111,16 @@ data class ReaderSettings(
             ReaderPageTheme.SEPIA -> Theme.SEPIA
             ReaderPageTheme.DARK, ReaderPageTheme.AMOLED -> Theme.DARK
         }
-        val customBg = when (pageTheme) {
-            ReaderPageTheme.AMOLED -> ReadiumColor(0xFF000000.toInt())
-            ReaderPageTheme.EINK -> ReadiumColor(0xFFFFFFFF.toInt())
-            else -> null
-        }
-        val customText = when (pageTheme) {
-            ReaderPageTheme.AMOLED -> ReadiumColor(0xFFDCDCDC.toInt())
-            ReaderPageTheme.EINK -> ReadiumColor(0xFF000000.toInt())
-            else -> null
-        }
+        // Every theme now names its background and text colours outright: the
+        // page theme's own. Readium merges preferences and keeps whatever an
+        // update leaves unset, so a theme that leans on Readium's built-in
+        // colours for two of the five values can never be left again —
+        // switching away from E-Ink used to leave the page pure white and
+        // black, and away from AMOLED left it pure black. That was also what
+        // set the warm tint, a translucent orange over the page, against the
+        // wrong page colour: a well-done turkey.
+        val customBg = ReadiumColor(pageTheme.windowBgInt)
+        val customText = ReadiumColor(pageTheme.previewFg.toArgb())
         return EpubPreferences(
             theme = rTheme,
             backgroundColor = customBg,
@@ -201,12 +209,16 @@ fun ReaderMinimalTopBar(
     onOpenStyles: (() -> Unit)? = null,
     onOpenBookmarks: (() -> Unit)? = null,
     ttsState: TtsState = TtsState.IDLE,
-    onToggleTts: () -> Unit = {}
+    onToggleTts: () -> Unit = {},
+    pageTheme: ReaderPageTheme = ReaderPageTheme.LIGHT
 ) {
     var overflowOpen by remember { mutableStateOf(false) }
     var editExpanded by remember { mutableStateOf(false) }
     var orientationExpanded by remember { mutableStateOf(false) }
-    Surface(tonalElevation = 6.dp, shadowElevation = 6.dp) {
+    // E-ink screens smear anything that is not a flat tone, so a shadow there
+    // turns into a grey halo around the bar instead of depth.
+    val barElevation = if (pageTheme == ReaderPageTheme.EINK) 0.dp else 6.dp
+    Surface(tonalElevation = barElevation, shadowElevation = barElevation) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
@@ -384,7 +396,8 @@ fun ReaderBottomScrubberBar(
     progressPercent: Int,
     onSeekFraction: (Float) -> Unit,
     onPrevPage: () -> Unit,
-    onNextPage: () -> Unit
+    onNextPage: () -> Unit,
+    pageTheme: ReaderPageTheme = ReaderPageTheme.LIGHT
 ) {
     var sliderPos by remember(progressPercent) { mutableFloatStateOf(progressPercent / 100f) }
     var isDragging by remember { mutableStateOf(false) }
@@ -409,7 +422,8 @@ fun ReaderBottomScrubberBar(
         else -> reported
     }
 
-    Surface(tonalElevation = 6.dp, shadowElevation = 6.dp) {
+    val barElevation = if (pageTheme == ReaderPageTheme.EINK) 0.dp else 6.dp
+    Surface(tonalElevation = barElevation, shadowElevation = barElevation) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onPrevPage) { Text("‹", style = MaterialTheme.typography.titleLarge) }
@@ -500,7 +514,12 @@ fun AppearanceBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = settings.pageTheme.chromeSurface,
+        contentColor = settings.pageTheme.chromeOnSurface
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -683,7 +702,11 @@ fun InBookSearchSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
         Column(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).padding(horizontal = 16.dp)) {
             Text("Search Inside Book", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.height(10.dp))
@@ -745,7 +768,11 @@ fun DictionaryBottomSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -796,7 +823,11 @@ fun TocBottomSheet(
     onSelect: (TocEntry) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
         Column(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

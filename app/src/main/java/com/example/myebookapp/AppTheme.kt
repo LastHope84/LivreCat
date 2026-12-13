@@ -291,6 +291,12 @@ fun MyEbookTheme(
     accent: AppAccent? = null,
     amoledDark: Boolean? = null,
     forceDark: Boolean = false,
+    // Ownership of the window's system bars and background. The EPUB reader
+    // paints three overlays of its own, and each one used to rewrite the
+    // window from the app scheme it was handed — which is why a sepia page
+    // ended up framed by the library's near-white bars. A caller that owns its
+    // window passes false and paints the bars itself.
+    ownsWindowBars: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -352,7 +358,7 @@ fun MyEbookTheme(
     }
 
     val view = LocalView.current
-    if (!view.isInEditMode) {
+    if (ownsWindowBars && !view.isInEditMode) {
         SideEffect {
             val window = (context as? Activity)?.window ?: return@SideEffect
             val bgColor = colorScheme.background.toArgb()

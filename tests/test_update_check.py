@@ -21,14 +21,21 @@ class UpdateCheckTest(unittest.TestCase):
         self.assertNotIn('api.github.com', CHECKER)
         self.assertNotIn('rhealyn.clodhost.com', CHECKER)
 
-    def test_update_json_matches_the_running_version(self):
-        # The file every installed app reads for its next update: if it drifts
-        # from version.properties, the checker and reality disagree.
+    def test_update_json_names_the_latest_stable_release(self):
+        # The file every installed app reads for its next update. It must
+        # name a release that exists: pointing it at the version being
+        # prepared offers readers a download that returns 404. The release
+        # workflow rewrites it from the tag when a stable build is published,
+        # so between releases it legitimately trails version.properties; what
+        # must always hold is that its URL carries that same version.
         import json, re
-        version = re.search(r'^versionName=(.+)$', (ROOT / 'version.properties').read_text(), re.M).group(1).strip()
         data = json.loads((ROOT / 'update.json').read_text())
-        self.assertEqual(data['versionName'], version)
         self.assertRegex(data['url'], r'^https://github\.com/.*/releases/download/')
+        self.assertIn(f"/v{data['versionName']}/LivreCat-v{data['versionName']}.apk", data['url'])
+        running = re.search(r'^versionCode=(\d+)$', (ROOT / 'version.properties').read_text(), re.M).group(1)
+        # version.properties prepares the next build; the published metadata
+        # may be that version or the one before it, never a greater code.
+        self.assertLessEqual(data['versionCode'], int(running))
 
     def test_switch_and_daily_throttle(self):
         self.assertIn('Text("Check for updates"', SETTINGS)

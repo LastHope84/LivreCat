@@ -262,12 +262,22 @@ class ReaderActivity : FragmentActivity() {
                 Gravity.TOP
             )
             setContent {
-                val forceDark = settings.pageTheme.isDarkChrome
+                // The bars and sheets draw the reader's own colours, so a
+                // sepia page is framed by sepia and an e-ink page by plain
+                // black and white. They no longer repaint the window: the tint
+                // view sits under them and has to stay under them.
+                val theme = settings.pageTheme
                 MyEbookTheme(
-                    mode = if (forceDark) AppThemeMode.DARK else AppThemeMode.LIGHT,
-                    forceDark = forceDark
+                    mode = if (theme.isDarkChrome) AppThemeMode.DARK else AppThemeMode.LIGHT,
+                    forceDark = theme.isDarkChrome,
+                    ownsWindowBars = false
                 ) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides theme.chromeOnSurface,
+                        LocalTextStyle provides LocalTextStyle.current.copy(color = theme.chromeOnSurface)
+                    ) {
                     val anySheetOpen = showToc || showAppearance || showSearch || showQuotes || showBookmarks || dictWord != null
+                    val eink = theme == ReaderPageTheme.EINK
 
                     LaunchedEffect(showControls, anySheetOpen, isLoading, errorMessage, interactionTick) {
                         applyImmersiveSystemBars()
@@ -278,16 +288,19 @@ class ReaderActivity : FragmentActivity() {
                         }
                     }
 
+                    // An e-ink panel redraws a whole column of pixels for every
+                    // frame of a slide, so here it simply appears and goes.
                     AnimatedVisibility(
                         visible = showControls || isLoading || errorMessage != null,
-                        enter = slideInVertically { -it } + fadeIn(),
-                        exit = slideOutVertically { -it } + fadeOut()
+                        enter = if (eink) fadeIn() else slideInVertically { -it } + fadeIn(),
+                        exit = if (eink) fadeOut() else slideOutVertically { -it } + fadeOut()
                     ) {
                         ReaderMinimalTopBar(
                             title = bookTitle,
                             chapterTitle = chapterTitle,
                             isLoading = isLoading,
                             errorMessage = errorMessage,
+                            pageTheme = theme,
                             onBack = { finish() },
                             onOpenSearch = {
                                 interactionTick++
@@ -474,9 +487,10 @@ class ReaderActivity : FragmentActivity() {
                         AppearanceBottomSheet(
                             settings = settings,
                             onUpdate = { updated ->
+                                val reload = updated.isAppearanceChange(settings)
                                 settings = updated
                                 ReaderSettingsStore.save(this@ReaderActivity, updated)
-                                applyAllSettings()
+                                applyAllSettings(reloadPage = reload)
                             },
                             onDismiss = {
                                 showAppearance = false
@@ -538,6 +552,7 @@ class ReaderActivity : FragmentActivity() {
                             }
                         )
                     }
+                    }
                 }
             }
         }
@@ -549,16 +564,25 @@ class ReaderActivity : FragmentActivity() {
                 Gravity.BOTTOM
             )
             setContent {
-                val forceDark = settings.pageTheme.isDarkChrome
+                // The bars and sheets draw the reader's own colours, so a
+                // sepia page is framed by sepia and an e-ink page by plain
+                // black and white. They no longer repaint the window: the tint
+                // view sits under them and has to stay under them.
+                val theme = settings.pageTheme
                 MyEbookTheme(
-                    mode = if (forceDark) AppThemeMode.DARK else AppThemeMode.LIGHT,
-                    forceDark = forceDark
+                    mode = if (theme.isDarkChrome) AppThemeMode.DARK else AppThemeMode.LIGHT,
+                    forceDark = theme.isDarkChrome,
+                    ownsWindowBars = false
                 ) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides theme.chromeOnSurface,
+                        LocalTextStyle provides LocalTextStyle.current.copy(color = theme.chromeOnSurface)
+                    ) {
                     if (showFinishedCard) {
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                containerColor = theme.chromeSurface
                             )
                         ) {
                             Column(Modifier.padding(16.dp)) {
@@ -580,6 +604,7 @@ class ReaderActivity : FragmentActivity() {
                             currentPosition = currentPosition,
                             totalPositions = totalPositions,
                             progressPercent = progressPercent,
+                            pageTheme = theme,
                             onSeekFraction = { frac ->
                                 interactionTick++
                                 seekToFraction(frac)
@@ -604,6 +629,7 @@ class ReaderActivity : FragmentActivity() {
                             pageTheme = settings.pageTheme
                         )
                     }
+                    }
                 }
             }
         }
@@ -615,6 +641,16 @@ class ReaderActivity : FragmentActivity() {
                 rightMargin = (4 * resources.displayMetrics.density).toInt()
             }
             setContent {
+                // Wrapped like the other overlays: unwrapped, this corner
+                // fell back to Material's baseline scheme, which is purple,
+                // whatever theme the page was in.
+                val theme = settings.pageTheme
+                MyEbookTheme(
+                    mode = if (theme.isDarkChrome) AppThemeMode.DARK else AppThemeMode.LIGHT,
+                    forceDark = theme.isDarkChrome,
+                    ownsWindowBars = false
+                ) {
+                    CompositionLocalProvider(LocalContentColor provides theme.chromeOnSurface) {
                 val marked = bookmarkOverride ?: (currentBookmark() != null)
                 // The corner is a target as well as a sign: tapping the ribbon
                 // marks the page, or takes the mark away, without having to show
@@ -631,11 +667,13 @@ class ReaderActivity : FragmentActivity() {
                         Icon(
                             painter = painterResource(R.drawable.ic_bookmark),
                             contentDescription = if (marked) "Bookmarked" else "Add bookmark",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = theme.chromeOnSurface,
                             modifier = Modifier.align(Alignment.Center)
                                 .size(22.dp)
                                 .alpha(if (marked) 1f else 0.35f)
                         )
+                    }
+                }
                     }
                 }
             }
@@ -906,7 +944,9 @@ class ReaderActivity : FragmentActivity() {
 
                 val navigator = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
                 navigator?.apply {
-                    addInputListener(DirectionalNavigationAdapter(this))
+                    // Edge taps are the main way a page is turned, so e-ink has
+                    // to reach this too: the adapter animates by default.
+                    addInputListener(DirectionalNavigationAdapter(this, animatedTransition = settings.pageTheme != ReaderPageTheme.EINK))
                     addInputListener(object : InputListener {
                         override fun onTap(event: TapEvent): Boolean {
                             // An edge tap is a page turn, not a request for the
@@ -1045,7 +1085,7 @@ class ReaderActivity : FragmentActivity() {
         val locator = quote.locatorJson?.let { json ->
             runCatching { Locator.fromJSON(JSONObject(json)) }.getOrNull()
         } ?: return
-        nav.go(locator)
+        nav.go(locator, animated = settings.pageTheme != ReaderPageTheme.EINK)
         showControls = false
         applyImmersiveSystemBars()
     }
@@ -1144,7 +1184,7 @@ class ReaderActivity : FragmentActivity() {
         val locator = bookmark.locatorJson?.let { json ->
             runCatching { Locator.fromJSON(JSONObject(json)) }.getOrNull()
         } ?: return
-        nav.go(locator)
+        nav.go(locator, animated = settings.pageTheme != ReaderPageTheme.EINK)
         showControls = false
         applyImmersiveSystemBars()
     }
@@ -1239,7 +1279,7 @@ class ReaderActivity : FragmentActivity() {
             }
             nav?.clearSelection()
             if (!ThemePrefs.isOfflineTranslationEnabled(this@ReaderActivity) || !TranslationRuntime.isAvailable()) return@launch
-            ReaderTranslationDialog(this@ReaderActivity).show(selected)
+            ReaderTranslationDialog(this@ReaderActivity, forceDark = settings.pageTheme.isDarkChrome).show(selected)
         }
     }
 
@@ -1262,14 +1302,50 @@ class ReaderActivity : FragmentActivity() {
         }
     }
 
-    private fun applyAllSettings() {
+    private fun applyAllSettings(reloadPage: Boolean = false) {
         lastPreferenceChangeAt = System.currentTimeMillis()
         applyWindowSettings()
         val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
         nav?.submitPreferences(settings.toEpubPreferences())
+        // Readium 3.1.2 injects a page's CSS variables only when the page is
+        // loaded, and updates an already-open page in place only for the font
+        // size. A theme change therefore repainted the bars, the window and
+        // the warm tint at once while the text kept the previous theme until
+        // the chapter was turned — and those two halves could disagree for as
+        // long as the reader stayed open, which is how warm tint over a dark
+        // page turned into a colour no button had asked for. Reloading the
+        // current page with the new preferences, after they are recorded,
+        // makes the whole reader one theme again. Colours, font and margins
+        // need it; the tint, brightness and toggles are native and are already
+        // applied above, so only an appearance change asks for the reload.
+        if (reloadPage) {
+            val locator = nav?.currentLocator?.value ?: currentLoc
+            if (locator != null) {
+                // Going to the very locator is a no-op in Readium — it stays
+                // where it is — so this steps to the start of the current
+                // page and back, which loads it afresh with the new styles.
+                // Neither move animates.
+                isLoading = true
+                nav?.go(locator.copy(locations = locator.locations.copy(progression = 0.0, position = null)), animated = false)
+                nav?.go(locator, animated = false)
+                showControls = false
+                applyImmersiveSystemBars()
+            }
+        }
     }
 
+    /** One theme for the whole reader, page colours included: see toEpubPreferences. */
+    private fun ReaderSettings.isAppearanceChange(other: ReaderSettings): Boolean =
+        pageTheme != other.pageTheme || font != other.font ||
+            fontSize != other.fontSize || lineHeight != other.lineHeight ||
+            pageMargins != other.pageMargins || scrollMode != other.scrollMode ||
+            twoPage != other.twoPage
+
     private fun applyWindowSettings() {
+        // The window is painted underneath everything, warm tint included, so
+        // the page colour itself is set here; the tint goes on top of the page
+        // and is re-set from the one slider value every time, never added to
+        // whatever was there before.
         rootLayout.setBackgroundColor(settings.pageTheme.windowBgInt)
 
         @Suppress("DEPRECATION")

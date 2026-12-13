@@ -26,7 +26,12 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /** Reader-only UI. TranslationRuntime must use installed models only, never download. */
-internal class ReaderTranslationDialog(private val activity: FragmentActivity) : DefaultLifecycleObserver {
+internal class ReaderTranslationDialog(
+    private val activity: FragmentActivity,
+    // The reader's own light/dark polarity, so the dialog matches the page
+    // behind it instead of the library theme the reader may have left.
+    private val forceDark: Boolean = false
+) : DefaultLifecycleObserver {
     private sealed interface Phase {
         data object Choose : Phase
         data object Progress : Phase
@@ -59,7 +64,11 @@ internal class ReaderTranslationDialog(private val activity: FragmentActivity) :
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
             setContent {
-                MyEbookTheme(mode = ThemePrefs.getMode(activity)) {
+                MyEbookTheme(
+                    mode = if (forceDark) AppThemeMode.DARK else AppThemeMode.LIGHT,
+                    forceDark = forceDark,
+                    ownsWindowBars = false
+                ) {
                     Dialog(
                         onDismissRequest = { close() },
                         properties = DialogProperties(usePlatformDefaultWidth = false)
