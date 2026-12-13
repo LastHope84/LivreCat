@@ -109,7 +109,12 @@ class EinkRoutingTest(unittest.TestCase):
         self.assertGreaterEqual(READER.count("settings.pageTheme != ReaderPageTheme.EINK"), 6)
 
     def test_edge_taps_do_not_animate_on_eink(self):
-        self.assertIn('DirectionalNavigationAdapter(this, animatedTransition = settings.pageTheme != ReaderPageTheme.EINK)', READER)
+        # Readium's own adapter takes its animation switch at construction, so
+        # it cannot be told about a theme chosen mid-book. The reader carries
+        # its own edge-tap listener and keeps its switch current.
+        self.assertIn('class EInkEdgeTapAdapter(', READER)
+        self.assertIn('edgeTapAdapter?.animated = settings.pageTheme != ReaderPageTheme.EINK', READER)
+        self.assertNotIn('DirectionalNavigationAdapter', READER)
 
     def test_quote_and_bookmark_jumps_do_not_animate_on_eink(self):
         self.assertEqual(READER.count('nav.go(locator, animated = settings.pageTheme != ReaderPageTheme.EINK)'), 2)

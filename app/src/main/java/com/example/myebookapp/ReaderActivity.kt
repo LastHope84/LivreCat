@@ -55,7 +55,6 @@ import org.readium.r2.navigator.epub.css.RsProperties
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.preferences.ReadingProgression
-import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
@@ -945,8 +944,10 @@ class ReaderActivity : FragmentActivity() {
                 val navigator = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
                 navigator?.apply {
                     // Edge taps are the main way a page is turned, so e-ink has
-                    // to reach this too: the adapter animates by default.
-                    addInputListener(DirectionalNavigationAdapter(this, animatedTransition = settings.pageTheme != ReaderPageTheme.EINK))
+                    // to reach this too: Readium's adapter animates by default
+                    // and reads its switch once, at construction.
+                    edgeTapAdapter = EInkEdgeTapAdapter(this).also { it.animated = settings.pageTheme != ReaderPageTheme.EINK }
+                    addInputListener(edgeTapAdapter!!)
                     addInputListener(object : InputListener {
                         override fun onTap(event: TapEvent): Boolean {
                             // An edge tap is a page turn, not a request for the
@@ -1302,8 +1303,37 @@ class ReaderActivity : FragmentActivity() {
         }
     }
 
+    // The edge-tap listener. Readium's adapter takes its animation switch at
+    // construction, so it cannot follow a theme change made mid-book; this one
+    // carries the switch as a field that applyAllSettings keeps current.
+    private class EInkEdgeTapAdapter(
+        private val navigator: EpubNavigatorFragment
+    ) : InputListener {
+        var animated: Boolean = true
+
+        override fun onTap(event: TapEvent): Boolean {
+            if (navigator.overflow.value.scroll) return false
+            val width = navigator.publicationView.width.toDouble()
+            if (width <= 0) return false
+            val edge = maxOf(80.0, 0.3 * width)
+            val forward = navigator.overflow.value.readingProgression == ReadingProgression.LTR
+            return when {
+                event.point.x >= width - edge ->
+                    if (forward) navigator.goForward(animated = animated) else navigator.goBackward(animated = animated)
+                event.point.x <= edge ->
+                    if (forward) navigator.goBackward(animated = animated) else navigator.goForward(animated = animated)
+                else -> false
+            }
+        }
+    }
+
+    private var edgeTapAdapter: EInkEdgeTapAdapter? = null
+
     private fun applyAllSettings(reloadPage: Boolean = false) {
         lastPreferenceChangeAt = System.currentTimeMillis()
+        // Readium's edge-tap adapter takes its animation switch once, at
+        // construction, so keep ours in step with the live theme instead.
+        edgeTapAdapter?.animated = settings.pageTheme != ReaderPageTheme.EINK
         applyWindowSettings()
         val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
         nav?.submitPreferences(settings.toEpubPreferences())
