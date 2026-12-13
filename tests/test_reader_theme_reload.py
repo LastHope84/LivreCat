@@ -59,10 +59,33 @@ class ExplicitColoursTest(unittest.TestCase):
 
 
 class ReloadTest(unittest.TestCase):
-    def test_appearance_change_reloads_the_current_page(self):
+    def test_appearance_change_rebuilds_the_navigator(self):
+        # Readium injects a page's CSS variables at load time and updates an
+        # open page in place only for the font size. Navigating to the same
+        # locator merely scrolls the loaded page, so the only way to repaint
+        # it — and the neighbours held in the pager — is fresh page loads:
+        # a new navigator fragment whose initial locator is where the reader
+        # already is.
         self.assertIn('private fun applyAllSettings(reloadPage: Boolean = false)', READER)
-        self.assertIn('nav?.go(locator.copy(locations = locator.locations.copy(progression = 0.0, position = null)), animated = false)', READER)
-        self.assertIn('nav?.go(locator, animated = false)', READER)
+        self.assertIn('if (reloadPage) scheduleAppearanceReload()', READER)
+        self.assertIn('private fun scheduleAppearanceReload()', READER)
+        self.assertIn('private fun reloadNavigatorWithCurrentTheme()', READER)
+        self.assertIn('attachNavigator(pub, locator)', READER)
+        self.assertIn('initialLocator = initialLocator', READER)
+
+    def test_no_scroll_only_reload_remains(self):
+        # The first attempt scrolled to the page start and back; that left
+        # the turkey in place, because go() never re-serves the document.
+        self.assertNotIn('locator.copy(locations = locator.locations.copy(progression = 0.0', READER)
+
+    def test_rebuild_keeps_one_set_of_collectors(self):
+        # The quotes flow and the locator collector hang off the navigator
+        # instance. Rebuilt live without renewing their scope, a second
+        # attach would double every decoration and every position save.
+        self.assertIn('navigatorViewScope?.cancel()', READER)
+        self.assertGreaterEqual(READER.count('viewScope.launch'), 3)
+        self.assertIn('viewScope.launch {\n                    decorationDao.observeQuotes', READER)
+        self.assertIn('viewScope.launch {\n                currentLocator.drop(1).collect', READER)
 
     def test_the_sheet_asks_for_a_reload_only_for_appearance(self):
         self.assertIn('val reload = updated.isAppearanceChange(settings)', READER)

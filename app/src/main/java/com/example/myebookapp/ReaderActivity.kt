@@ -198,6 +198,20 @@ class ReaderActivity : FragmentActivity() {
     private var settings by mutableStateOf(ReaderSettings())
     private var appThemeMode by mutableStateOf(AppThemeMode.AUTO)
 
+    // Rebuilding the navigator after a theme change. Readium only applies a
+    // page's CSS variables when the page is loaded, and updates an open page
+    // in place for the font size alone, so nothing short of fresh page loads
+    // repaints an open page: navigating to the same locator merely scrolls it.
+    // navigatorViewScope is renewed for every navigator instance so its
+    // collectors end with the fragment they were attached to, and
+    // appearanceReloadJob debounces the sheet's continuous sliders down to a
+    // single rebuild once the reader lets go.
+    private var navigatorAttached = false
+    private var finishedHereState = false
+    private var navigatorViewScope: CoroutineScope? = null
+    private var appearanceReloadJob: Job? = null
+    private var reloadGeneration = 0
+
     private var searchQuery by mutableStateOf("")
     private var isSearchingBook by mutableStateOf(false)
     private var searchResults by mutableStateOf<List<Locator>>(emptyList())
@@ -783,243 +797,282 @@ class ReaderActivity : FragmentActivity() {
 
                 savedLocator?.let { updateProgressState(it, pub) }
 
-                val selectionCallback = object : ActionMode.Callback {
-                    override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
-                        // Android dismisses the action mode as soon as an item is
-                        // tapped, taking the WebView selection with it. Keep a copy
-                        // while the selection is certainly still there.
-                        lifecycleScope.launch {
-                            runCatching {
-                                val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
-                                nav?.currentSelection()?.locator
-                            }.getOrNull()?.let { locator ->
-                                val text = locator.text?.highlight?.trim().orEmpty()
-                                if (text.isNotEmpty()) {
-                                    cachedSelectionText = text
-                                    cachedSelectionHref = locator.href.toString()
-                                }
-                            }
-                        }
-                        menu.add(0, MENU_DEFINE_ID, 0, "Define")
-                        menu.add(0, MENU_QUOTE_ID, 1, "Highlight")
-                        if (ThemePrefs.isAdvancedBookEditingEnabled(this@ReaderActivity)) {
-                            menu.add(0, MENU_FIX_TEXT_ID, 3, "Fix text…")
-                        }
-                        if (ThemePrefs.isOfflineTranslationEnabled(this@ReaderActivity) && TranslationRuntime.isAvailable()) {
-                            menu.add(0, MENU_TRANSLATE_ID, 2, "Translate offline")
-                        }
-                        return true
-                    }
-
-                    override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
-                        menu.findItem(MENU_TRANSLATE_ID)?.isVisible =
-                            ThemePrefs.isOfflineTranslationEnabled(this@ReaderActivity) && TranslationRuntime.isAvailable()
-                        return true
-                    }
-
-                    override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
-                        if (item.itemId == MENU_DEFINE_ID) {
-                            lookupSelectedWord()
-                            mode.finish()
-                            return true
-                        }
-                        if (item.itemId == MENU_QUOTE_ID) {
-                            saveSelectionQuote(mode)
-                            return true
-                        }
-                        if (item.itemId == MENU_FIX_TEXT_ID) {
-                            fixSelectedText(mode)
-                            return true
-                        }
-                        if (item.itemId == MENU_TRANSLATE_ID) {
-                            if (ThemePrefs.isOfflineTranslationEnabled(this@ReaderActivity) && TranslationRuntime.isAvailable()) {
-                                translateSelection(mode)
-                            } else {
-                                mode.finish()
-                            }
-                            return true
-                        }
-                        return false
-                    }
-
-                    override fun onDestroyActionMode(mode: ActionMode) {}
-                }
-
-                // Do this only after the publication has opened successfully. Finished books
-                // stay finished when reopened; the user can still change a shelf manually.
-                withContext(Dispatchers.IO) {
-                    AppDatabase.getInstance(this@ReaderActivity).bookDao().markStarted(bookUri.toString())
-                }
-
-                // The final reading-order resource, not the last TOC entry or an approximate
-                // positions/progress value, includes any back matter in the EPUB spine.
-                val lastHref = ShelfEndDetector.uniqueLastHref(pub.readingOrder.map { it.href.toString() })
-                val fixedLayout = pub.metadata.presentation.layout == EpubLayout.FIXED
-                var finishedHere = false
-                var endCheck: Job? = null
-
-                fun isLastResource(locator: Locator): Boolean =
-                    ShelfEndDetector.isLastResource(lastHref, locator.href.toString())
-
-                fun finishOnce() {
-                    if (finishedHere) return
-                    finishedHere = true
-                    showFinishedCard = true
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        AppDatabase.getInstance(this@ReaderActivity).bookDao().markFinished(bookUri.toString())
-                    }
-                }
-
-                val paginationListener = object : EpubNavigatorFragment.PaginationListener {
-                    override fun onPageChanged(pageIndex: Int, totalPages: Int, locator: Locator) {
-                        if (fixedLayout) return
-                        endCheck?.cancel()
-                        if (!isLastResource(locator)) {
-                            finishedHere = false
-                            return
-                        }
-                        val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment ?: return
-                        val config = nav.settings.value
-                        // Readium's page index is physical, so RTL ends at index zero.
-                        // Vertical writing uses a different axis; fail closed for that case.
-                        if (config.verticalText) return
-                        if (!config.scroll) {
-                            val lastPage = ShelfEndDetector.isLastPage(
-                                pageIndex, totalPages, config.readingProgression == ReadingProgression.RTL
-                            )
-                            if (!lastPage) {
-                                finishedHere = false
-                                return
-                            }
-                        }
-                        endCheck = lifecycleScope.launch {
-                            // Give Readium's location and layout time to settle, then ensure the
-                            // currently rendered resource is still the one from this callback.
-                            delay(200)
-                            if (nav.currentLocator.value != locator || nav.settings.value != config) return@launch
-                            val script = if (config.scroll) END_SCROLL_SCRIPT else READY_SCRIPT
-                            val rendered = try {
-                                nav.evaluateJavascript(script)
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                null
-                            }
-                            if (rendered != "true") {
-                                if (config.scroll) finishedHere = false
-                                return@launch
-                            }
-                            val visible = try {
-                                nav.firstVisibleElementLocator()
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                null
-                            } ?: return@launch
-                            if (isLastResource(visible) && nav.currentLocator.value == locator && nav.settings.value == config) {
-                                finishOnce()
-                            }
-                        }
-                    }
-                }
-
-                val navigatorFactory = EpubNavigatorFactory(pub)
-                supportFragmentManager.fragmentFactory = navigatorFactory.createFragmentFactory(
-                    initialLocator = savedLocator,
-                    initialPreferences = settings.toEpubPreferences(),
-                    paginationListener = paginationListener,
-                    configuration = EpubNavigatorFragment.Configuration(
-                        readiumCssRsProperties = RsProperties(
-                            // Translucent so the page's own text colour stays readable
-                            // on light, sepia and dark reader themes alike.
-                            selectionBackgroundColor = ReadiumColor.Int(0x663B82F6)
-                        ),
-                        selectionActionModeCallback = selectionCallback
-                    )
-                )
-                supportFragmentManager.beginTransaction()
-                    .replace(containerId, EpubNavigatorFragment::class.java, Bundle(), NAV_TAG)
-                    .commitNowAllowingStateLoss()
-
-                val navigator = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
-                navigator?.apply {
-                    // Edge taps are the main way a page is turned, so e-ink has
-                    // to reach this too: Readium's adapter animates by default
-                    // and reads its switch once, at construction.
-                    // Qualified: unqualified, `settings` here is the navigator's
-                    // own preferences flow and has no pageTheme of ours.
-                    edgeTapAdapter = EInkEdgeTapAdapter(this).also { it.animated = this@ReaderActivity.settings.pageTheme != ReaderPageTheme.EINK }
-                    addInputListener(edgeTapAdapter!!)
-                    addInputListener(object : InputListener {
-                        override fun onTap(event: TapEvent): Boolean {
-                            // An edge tap is a page turn, not a request for the
-                            // controls: handling it here made the bars flash up
-                            // on every page turned by tapping. TapEvent.point is
-                            // in pixels relative to this view, so it has to be
-                            // turned into a fraction before it means anything.
-                            val width = view?.width ?: 0
-                            val fraction = if (width > 0) event.point.x / width else 0.5f
-                            if (fraction < 0.32f || fraction > 0.68f) return false
-                            showControls = !showControls
-                            if (showControls) interactionTick++
-                            applyImmersiveSystemBars()
-                            return true
-                        }
-                    })
-
-                    // Saved quotes are drawn in the page text through Readium's
-                    // decorations. A quote whose stored locator has no precise range
-                    // simply draws nothing, which is the safe failure.
-                    (this as? DecorableNavigator)?.let { decorable ->
-                        val decorationDao = AppDatabase.getInstance(this@ReaderActivity).bookDao()
-                        lifecycleScope.launch {
-                            decorationDao.observeQuotes(bookEntity?.id ?: -1L).collect { savedQuotes ->
-                                val decorations = savedQuotes.mapNotNull { quote ->
-                                    val locator = quote.locatorJson
-                                        ?.let { json -> runCatching { Locator.fromJSON(JSONObject(json)) }.getOrNull() }
-                                        ?: return@mapNotNull null
-                                    Decoration(
-                                        id = "quote-${quote.id}",
-                                        locator = locator,
-                                        style = Decoration.Style.Highlight(tint = HighlightColor.tintOf(quote.highlightColor))
-                                    )
-                                }
-                                runCatching { decorable.applyDecorations(decorations, "quotes") }
-                            }
-                        }
-                    }
-
-                    // Seed the indicator before the first page change arrives.
-                    currentLoc = currentLocator.value
-                    lifecycleScope.launch {
-                        currentLocator.drop(1).collect { locator ->
-                            currentLoc = locator
-                            bookmarkOverride = null
-                            if (fixedLayout) {
-                                // Fixed-layout resources are pages. Readium reports the left
-                                // resource of a spread, so a final right-hand page may be missed.
-                                if (isLastResource(locator)) finishOnce() else finishedHere = false
-                            }
-                            val recentlyChangedPrefs =
-                                System.currentTimeMillis() - lastPreferenceChangeAt < 1000L
-                            if (showControls && !recentlyChangedPrefs) {
-                                showControls = false
-                                applyImmersiveSystemBars()
-                            }
-                            val (_, progressRatio) = updateProgressState(locator, pub)
-                            saveLocatorNow(locator, progressRatio)
-                        }
-                    }
-                }
-
-                isLoading = false
-                showControls = false
-                applyImmersiveSystemBars()
+                attachNavigator(pub, savedLocator)
             }.onFailure { err ->
                 isLoading = false
                 showControls = true
                 errorMessage = err.localizedMessage ?: "Failed to open EPUB."
             }
+        }
+    }
+
+    // The selection menu, the finished-book check and everything that
+    // collects from the navigator. Built once per publication and rebuilt
+    // with the navigator after a theme change, because its collectors are
+    // bound to the fragment instance they were started against.
+    private fun attachNavigator(pub: Publication, initialLocator: Locator?) {
+        navigatorViewScope?.cancel()
+        navigatorViewScope = CoroutineScope(lifecycleScope.coroutineContext)
+        val viewScope = navigatorViewScope!!
+
+        val selectionCallback = object : ActionMode.Callback {
+            override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+                // Android dismisses the action mode as soon as an item is
+                // tapped, taking the WebView selection with it. Keep a copy
+                // while the selection is certainly still there.
+                lifecycleScope.launch {
+                    runCatching {
+                        val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
+                        nav?.currentSelection()?.locator
+                    }.getOrNull()?.let { locator ->
+                        val text = locator.text?.highlight?.trim().orEmpty()
+                        if (text.isNotEmpty()) {
+                            cachedSelectionText = text
+                            cachedSelectionHref = locator.href.toString()
+                        }
+                    }
+                }
+                menu.add(0, MENU_DEFINE_ID, 0, "Define")
+                menu.add(0, MENU_QUOTE_ID, 1, "Highlight")
+                if (ThemePrefs.isAdvancedBookEditingEnabled(this@ReaderActivity)) {
+                    menu.add(0, MENU_FIX_TEXT_ID, 3, "Fix text…")
+                }
+                if (ThemePrefs.isOfflineTranslationEnabled(this@ReaderActivity) && TranslationRuntime.isAvailable()) {
+                    menu.add(0, MENU_TRANSLATE_ID, 2, "Translate offline")
+                }
+                return true
+            }
+
+            override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+                menu.findItem(MENU_TRANSLATE_ID)?.isVisible =
+                    ThemePrefs.isOfflineTranslationEnabled(this@ReaderActivity) && TranslationRuntime.isAvailable()
+                return true
+            }
+
+            override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+                if (item.itemId == MENU_DEFINE_ID) {
+                    lookupSelectedWord()
+                    mode.finish()
+                    return true
+                }
+                if (item.itemId == MENU_QUOTE_ID) {
+                    saveSelectionQuote(mode)
+                    return true
+                }
+                if (item.itemId == MENU_FIX_TEXT_ID) {
+                    fixSelectedText(mode)
+                    return true
+                }
+                if (item.itemId == MENU_TRANSLATE_ID) {
+                    if (ThemePrefs.isOfflineTranslationEnabled(this@ReaderActivity) && TranslationRuntime.isAvailable()) {
+                        translateSelection(mode)
+                    } else {
+                        mode.finish()
+                    }
+                    return true
+                }
+                return false
+            }
+
+            override fun onDestroyActionMode(mode: ActionMode) {}
+        }
+
+        // Marking the book started happens once, when it is first opened;
+        // attachNavigator runs again for a theme change and must not re-mark
+        // it, nor pay for the write.
+        if (!navigatorAttached) {
+            navigatorAttached = true
+            viewScope.launch(Dispatchers.IO) {
+                AppDatabase.getInstance(this@ReaderActivity).bookDao().markStarted(bookUri.toString())
+            }
+        }
+
+        // The final reading-order resource, not the last TOC entry or an approximate
+        // positions/progress value, includes any back matter in the EPUB spine.
+        val lastHref = ShelfEndDetector.uniqueLastHref(pub.readingOrder.map { it.href.toString() })
+        val fixedLayout = pub.metadata.presentation.layout == EpubLayout.FIXED
+        var endCheck: Job? = null
+
+        fun isLastResource(locator: Locator): Boolean =
+            ShelfEndDetector.isLastResource(lastHref, locator.href.toString())
+
+        fun finishOnce() {
+            if (finishedHereState) return
+            finishedHereState = true
+            showFinishedCard = true
+            lifecycleScope.launch(Dispatchers.IO) {
+                AppDatabase.getInstance(this@ReaderActivity).bookDao().markFinished(bookUri.toString())
+            }
+        }
+
+        val paginationListener = object : EpubNavigatorFragment.PaginationListener {
+            override fun onPageChanged(pageIndex: Int, totalPages: Int, locator: Locator) {
+                if (fixedLayout) return
+                endCheck?.cancel()
+                if (!isLastResource(locator)) {
+                    finishedHereState = false
+                    return
+                }
+                val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment ?: return
+                val config = nav.settings.value
+                // Readium's page index is physical, so RTL ends at index zero.
+                // Vertical writing uses a different axis; fail closed for that case.
+                if (config.verticalText) return
+                if (!config.scroll) {
+                    val lastPage = ShelfEndDetector.isLastPage(
+                        pageIndex, totalPages, config.readingProgression == ReadingProgression.RTL
+                    )
+                    if (!lastPage) {
+                        finishedHereState = false
+                        return
+                    }
+                }
+                endCheck = viewScope.launch {
+                    // Give Readium's location and layout time to settle, then ensure the
+                    // currently rendered resource is still the one from this callback.
+                    delay(200)
+                    if (nav.currentLocator.value != locator || nav.settings.value != config) return@launch
+                    val script = if (config.scroll) END_SCROLL_SCRIPT else READY_SCRIPT
+                    val rendered = try {
+                        nav.evaluateJavascript(script)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (rendered != "true") {
+                        if (config.scroll) finishedHereState = false
+                        return@launch
+                    }
+                    val visible = try {
+                        nav.firstVisibleElementLocator()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    } ?: return@launch
+                    if (isLastResource(visible) && nav.currentLocator.value == locator && nav.settings.value == config) {
+                        finishOnce()
+                    }
+                }
+            }
+        }
+
+        val navigatorFactory = EpubNavigatorFactory(pub)
+        supportFragmentManager.fragmentFactory = navigatorFactory.createFragmentFactory(
+            initialLocator = initialLocator,
+            initialPreferences = settings.toEpubPreferences(),
+            paginationListener = paginationListener,
+            configuration = EpubNavigatorFragment.Configuration(
+                readiumCssRsProperties = RsProperties(
+                    // Translucent so the page's own text colour stays readable
+                    // on light, sepia and dark reader themes alike.
+                    selectionBackgroundColor = ReadiumColor.Int(0x663B82F6)
+                ),
+                selectionActionModeCallback = selectionCallback
+            )
+        )
+        supportFragmentManager.beginTransaction()
+            .replace(containerId, EpubNavigatorFragment::class.java, Bundle(), NAV_TAG)
+            .commitNowAllowingStateLoss()
+
+        val navigator = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
+        navigator?.apply {
+            // Edge taps are the main way a page is turned, so e-ink has
+            // to reach this too: Readium's adapter animates by default
+            // and reads its switch once, at construction.
+            // Qualified: unqualified, `settings` here is the navigator's
+            // own preferences flow and has no pageTheme of ours.
+            edgeTapAdapter = EInkEdgeTapAdapter(this).also { it.animated = this@ReaderActivity.settings.pageTheme != ReaderPageTheme.EINK }
+            addInputListener(edgeTapAdapter!!)
+            addInputListener(object : InputListener {
+                override fun onTap(event: TapEvent): Boolean {
+                    // An edge tap is a page turn, not a request for the
+                    // controls: handling it here made the bars flash up
+                    // on every page turned by tapping. TapEvent.point is
+                    // in pixels relative to this view, so it has to be
+                    // turned into a fraction before it means anything.
+                    val width = view?.width ?: 0
+                    val fraction = if (width > 0) event.point.x / width else 0.5f
+                    if (fraction < 0.32f || fraction > 0.68f) return false
+                    showControls = !showControls
+                    if (showControls) interactionTick++
+                    applyImmersiveSystemBars()
+                    return true
+                }
+            })
+
+            // Saved quotes are drawn in the page text through Readium's
+            // decorations. A quote whose stored locator has no precise range
+            // simply draws nothing, which is the safe failure.
+            (this as? DecorableNavigator)?.let { decorable ->
+                val decorationDao = AppDatabase.getInstance(this@ReaderActivity).bookDao()
+                viewScope.launch {
+                    decorationDao.observeQuotes(bookEntity?.id ?: -1L).collect { savedQuotes ->
+                        val decorations = savedQuotes.mapNotNull { quote ->
+                            val locator = quote.locatorJson
+                                ?.let { json -> runCatching { Locator.fromJSON(JSONObject(json)) }.getOrNull() }
+                                ?: return@mapNotNull null
+                            Decoration(
+                                id = "quote-${quote.id}",
+                                locator = locator,
+                                style = Decoration.Style.Highlight(tint = HighlightColor.tintOf(quote.highlightColor))
+                            )
+                        }
+                        runCatching { decorable.applyDecorations(decorations, "quotes") }
+                    }
+                }
+            }
+
+            // Seed the indicator before the first page change arrives.
+            currentLoc = currentLocator.value
+            viewScope.launch {
+                currentLocator.drop(1).collect { locator ->
+                    currentLoc = locator
+                    bookmarkOverride = null
+                    if (fixedLayout) {
+                        // Fixed-layout resources are pages. Readium reports the left
+                        // resource of a spread, so a final right-hand page may be missed.
+                        if (isLastResource(locator)) finishOnce() else finishedHereState = false
+                    }
+                    val recentlyChangedPrefs =
+                        System.currentTimeMillis() - lastPreferenceChangeAt < 1000L
+                    if (showControls && !recentlyChangedPrefs) {
+                        showControls = false
+                        applyImmersiveSystemBars()
+                    }
+                    val (_, progressRatio) = updateProgressState(locator, pub)
+                    saveLocatorNow(locator, progressRatio)
+                }
+            }
+        }
+
+        isLoading = false
+        showControls = false
+        applyImmersiveSystemBars()
+    }
+
+    // Rebuilds the navigator so every page — the one open and its neighbours
+    // in the pager — is served afresh with the current preferences. Readium
+    // injects a page's CSS variables at load time and updates an open page
+    // in place only for the font size, so navigating to the same locator
+    // (which only scrolls) left the text on the old theme while the window,
+    // bars and warm tint had already changed. Carrying the locator as the
+    // new fragment's initial locator both keeps the reader's place and
+    // sidesteps the race with its own saved-state restore.
+    private fun reloadNavigatorWithCurrentTheme() {
+        val pub = publication ?: return
+        val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
+        val locator = nav?.currentLocator?.value ?: currentLoc
+        isLoading = true
+        attachNavigator(pub, locator)
+    }
+
+    private fun scheduleAppearanceReload() {
+        appearanceReloadJob?.cancel()
+        appearanceReloadJob = lifecycleScope.launch {
+            delay(400)
+            if (!isFinishing && !isDestroyed) reloadNavigatorWithCurrentTheme()
         }
     }
 
@@ -1338,32 +1391,16 @@ class ReaderActivity : FragmentActivity() {
         edgeTapAdapter?.animated = settings.pageTheme != ReaderPageTheme.EINK
         applyWindowSettings()
         val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
+        // Recording the preferences is what the next page load will use,
+        // because Readium serves each document through its CSS injector at
+        // load time. An open page keeps the variables it was loaded with —
+        // submitPreferences alone never repaints it, and go() to the same
+        // locator only scrolls — so an appearance change also rebuilds the
+        // navigator after a pause, which re-serves the current page and its
+        // neighbours with the new styles. Doing it here, straight away,
+        // would rebuild on every tick of the appearance sliders.
         nav?.submitPreferences(settings.toEpubPreferences())
-        // Readium 3.1.2 injects a page's CSS variables only when the page is
-        // loaded, and updates an already-open page in place only for the font
-        // size. A theme change therefore repainted the bars, the window and
-        // the warm tint at once while the text kept the previous theme until
-        // the chapter was turned — and those two halves could disagree for as
-        // long as the reader stayed open, which is how warm tint over a dark
-        // page turned into a colour no button had asked for. Reloading the
-        // current page with the new preferences, after they are recorded,
-        // makes the whole reader one theme again. Colours, font and margins
-        // need it; the tint, brightness and toggles are native and are already
-        // applied above, so only an appearance change asks for the reload.
-        if (reloadPage) {
-            val locator = nav?.currentLocator?.value ?: currentLoc
-            if (locator != null) {
-                // Going to the very locator is a no-op in Readium — it stays
-                // where it is — so this steps to the start of the current
-                // page and back, which loads it afresh with the new styles.
-                // Neither move animates.
-                isLoading = true
-                nav?.go(locator.copy(locations = locator.locations.copy(progression = 0.0, position = null)), animated = false)
-                nav?.go(locator, animated = false)
-                showControls = false
-                applyImmersiveSystemBars()
-            }
-        }
+        if (reloadPage) scheduleAppearanceReload()
     }
 
     /** One theme for the whole reader, page colours included: see toEpubPreferences. */
