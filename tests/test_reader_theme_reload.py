@@ -70,7 +70,7 @@ class ReloadTest(unittest.TestCase):
         self.assertIn('if (reloadPage) scheduleAppearanceReload()', READER)
         self.assertIn('private fun scheduleAppearanceReload()', READER)
         self.assertIn('private fun reloadNavigatorWithCurrentTheme()', READER)
-        self.assertIn('attachNavigator(pub, locator)', READER)
+        self.assertIn('attachNavigator(pub, locator, readerFileUri ?: return)', READER)
         self.assertIn('initialLocator = initialLocator', READER)
 
     def test_no_scroll_only_reload_remains(self):
