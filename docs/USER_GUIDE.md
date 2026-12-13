@@ -163,7 +163,7 @@ The app remembers the last page and marks the PDF Reading, then Finished when yo
 While reading, tap the page to show controls, then tap Aa. Swipe the sheet to see all options. Changes are saved as reader preferences and apply to the reader, not the library theme.
 
 ### Page and type
-Choose Light, Sepia, Dark, AMOLED or E-Ink. Choose a typeface, including Dyslexic and Accessible, then adjust font size, line spacing and margins. Horizontal rows can be scrolled to reveal more choices; results may vary with the EPUB.
+Choose Light, Sepia, Dark, AMOLED or E-Ink. The page reloads in place with the new theme, so the text, bars and menus all agree. Choose a typeface, including Dyslexic and Accessible, then adjust font size, line spacing and margins. Horizontal rows can be scrolled to reveal more choices; results may vary with the EPUB.
 
 ### Screen
 Set orientation to Auto, Portrait or Landscape from the reader's ⋮ menu, under Orientation; in the PDF reader it is in the same menu, beside Double page and Rotate page. Adjust brightness or use Reset to Auto to return to system brightness. Adjust the warm filter. Fullscreen hides system bars while reading; swipe from the screen edge to temporarily reveal them.

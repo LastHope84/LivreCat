@@ -88,7 +88,7 @@ private val guideTopics = listOf(
     )),
     GuideTopic("reader_settings", "Reading appearance", "Fonts, themes and reading behaviour", listOf(
         "Open Aa" to "While reading, tap the page to show controls, then tap Aa. Swipe the sheet to see all options. Changes are saved as reader preferences and apply to the reader, not the library theme.",
-        "Page and type" to "Choose Light, Sepia, Dark, AMOLED or E-Ink. Choose a typeface, including Dyslexic and Accessible, then adjust font size, line spacing and margins. Horizontal rows can be scrolled to reveal more choices; results may vary with the EPUB.",
+        "Page and type" to "Choose Light, Sepia, Dark, AMOLED or E-Ink. The page reloads in place with the new theme, so the text, bars and menus all agree. Choose a typeface, including Dyslexic and Accessible, then adjust font size, line spacing and margins. Horizontal rows can be scrolled to reveal more choices; results may vary with the EPUB.",
         "Screen" to "Set orientation to Auto, Portrait or Landscape from the reader's ⋮ menu, under Orientation. Adjust brightness or use Reset to Auto to return to system brightness. Adjust the warm filter. Fullscreen hides system bars while reading; swipe from the screen edge to temporarily reveal them.",
         "Behaviour" to "Switch volume-key page turning, vertical scroll, keeping the screen awake and the mini footer on or off. With volume-key turning enabled, volume down goes forward and volume up goes back. The footer shows chapter and progress when controls are hidden."
     )),
