@@ -39,6 +39,7 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -797,7 +798,7 @@ class ReaderActivity : FragmentActivity() {
 
                 savedLocator?.let { updateProgressState(it, pub) }
 
-                attachNavigator(pub, savedLocator)
+                attachNavigator(pub, savedLocator, bookUri)
             }.onFailure { err ->
                 isLoading = false
                 showControls = true
@@ -810,7 +811,7 @@ class ReaderActivity : FragmentActivity() {
     // collects from the navigator. Built once per publication and rebuilt
     // with the navigator after a theme change, because its collectors are
     // bound to the fragment instance they were started against.
-    private fun attachNavigator(pub: Publication, initialLocator: Locator?) {
+    private fun attachNavigator(pub: Publication, initialLocator: Locator?, bookUri: Uri) {
         navigatorViewScope?.cancel()
         navigatorViewScope = CoroutineScope(lifecycleScope.coroutineContext)
         val viewScope = navigatorViewScope!!
@@ -1065,7 +1066,7 @@ class ReaderActivity : FragmentActivity() {
         val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
         val locator = nav?.currentLocator?.value ?: currentLoc
         isLoading = true
-        attachNavigator(pub, locator)
+        attachNavigator(pub, locator, readerFileUri ?: return)
     }
 
     private fun scheduleAppearanceReload() {
