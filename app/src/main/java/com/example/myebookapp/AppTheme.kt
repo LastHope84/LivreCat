@@ -297,6 +297,12 @@ fun MyEbookTheme(
     // ended up framed by the library's near-white bars. A caller that owns its
     // window passes false and paints the bars itself.
     ownsWindowBars: Boolean = true,
+    // An e-ink page has one flat tone to give: no accent colour smeared
+    // across the chrome. When the reader is on E-Ink it hands its black and
+    // white over here, and the scheme's interactive roles go monochrome for
+    // the overlays inside. Left null everywhere else.
+    monoSurface: Color? = null,
+    monoOnSurface: Color? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -354,6 +360,35 @@ fun MyEbookTheme(
             surfaceContainerHighest = Color(0xFF141416),
             surfaceVariant = Color(0xFF141416),
             surfaceTint = Color.Black
+        )
+    }
+
+    if (monoSurface != null && monoOnSurface != null) {
+        colorScheme = colorScheme.copy(
+            primary = monoOnSurface,
+            onPrimary = monoSurface,
+            primaryContainer = monoSurface,
+            onPrimaryContainer = monoOnSurface,
+            secondary = monoOnSurface,
+            onSecondary = monoSurface,
+            secondaryContainer = monoSurface,
+            onSecondaryContainer = monoOnSurface,
+            surface = monoSurface,
+            onSurface = monoOnSurface,
+            surfaceVariant = lerp(monoSurface, monoOnSurface, 0.35f),
+            onSurfaceVariant = monoOnSurface,
+            background = monoSurface,
+            onBackground = monoOnSurface,
+            outline = monoOnSurface,
+            outlineVariant = lerp(monoSurface, monoOnSurface, 0.35f),
+            surfaceTint = monoSurface,
+            surfaceDim = monoSurface,
+            surfaceBright = monoSurface,
+            surfaceContainerLowest = monoSurface,
+            surfaceContainerLow = monoSurface,
+            surfaceContainer = monoSurface,
+            surfaceContainerHigh = monoSurface,
+            surfaceContainerHighest = monoSurface
         )
     }
 

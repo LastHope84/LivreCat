@@ -87,6 +87,13 @@ class ReloadTest(unittest.TestCase):
         self.assertIn('viewScope.launch {\n                    decorationDao.observeQuotes', READER)
         self.assertIn('viewScope.launch {\n                currentLocator.drop(1).collect', READER)
 
+    def test_the_navigator_scope_does_not_borrow_the_activity_job(self):
+        # CoroutineScope(lifecycleScope.coroutineContext) keeps the context's
+        # own Job, so cancel() would cancel lifecycleScope for the rest of the
+        # session. The rebuild scope is a SupervisorJob child of it.
+        self.assertNotIn('CoroutineScope(lifecycleScope.coroutineContext)', READER)
+        self.assertIn('SupervisorJob(lifecycleScope.coroutineContext[Job])', READER)
+
     def test_the_sheet_asks_for_a_reload_only_for_appearance(self):
         self.assertIn('val reload = updated.isAppearanceChange(settings)', READER)
         self.assertIn('applyAllSettings(reloadPage = reload)', READER)
@@ -108,6 +115,11 @@ class ChromeTest(unittest.TestCase):
             self.assertIn(field, OVERLAYS)
         self.assertIn('containerColor = settings.pageTheme.chromeSurface', OVERLAYS)
         self.assertIn('LocalContentColor provides theme.chromeOnSurface', READER)
+        # The bars themselves must sit on the theme's tones too, not on the
+        # app scheme's surface.
+        self.assertGreaterEqual(OVERLAYS.count('color = pageTheme.chromeSurface'), 2)
+        self.assertIn('monoSurface = if (theme == ReaderPageTheme.EINK) theme.chromeSurface else null', READER)
+        self.assertIn('if (monoSurface != null && monoOnSurface != null)', THEME)
 
     def test_the_reader_owns_its_window(self):
         self.assertIn('ownsWindowBars: Boolean = true', THEME)

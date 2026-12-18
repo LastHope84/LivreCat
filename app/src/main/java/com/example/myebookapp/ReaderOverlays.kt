@@ -218,7 +218,14 @@ fun ReaderMinimalTopBar(
     // E-ink screens smear anything that is not a flat tone, so a shadow there
     // turns into a grey halo around the bar instead of depth.
     val barElevation = if (pageTheme == ReaderPageTheme.EINK) 0.dp else 6.dp
-    Surface(tonalElevation = barElevation, shadowElevation = barElevation) {
+    // The bar is drawn in the page theme's own tones, not the app scheme's
+    // surface: sepia around a sepia page, flat white around an e-ink one.
+    Surface(
+        color = pageTheme.chromeSurface,
+        contentColor = pageTheme.chromeOnSurface,
+        tonalElevation = barElevation,
+        shadowElevation = barElevation
+    ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
@@ -423,7 +430,12 @@ fun ReaderBottomScrubberBar(
     }
 
     val barElevation = if (pageTheme == ReaderPageTheme.EINK) 0.dp else 6.dp
-    Surface(tonalElevation = barElevation, shadowElevation = barElevation) {
+    Surface(
+        color = pageTheme.chromeSurface,
+        contentColor = pageTheme.chromeOnSurface,
+        tonalElevation = barElevation,
+        shadowElevation = barElevation
+    ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onPrevPage) { Text("‹", style = MaterialTheme.typography.titleLarge) }

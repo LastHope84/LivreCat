@@ -3,7 +3,19 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.36.9]
+### Note
+- This is the stable release. It carries the reader-theme and e-ink work from the 1.36.7 and 1.36.8 tests, and fixes three problems found while reviewing the experimental code before promoting it: a scope that could cancel the reader's own lifecycle, bars that did not sit on the reader's own tones, and the accent colour surviving on an E-Ink page.
+### Fixed
+- **A theme change now genuinely reaches the page.** The first attempt in 1.36.7 scrolled the open page to its start and back, which does nothing: Readium's `go()` on a loaded page only scrolls it, and the page's CSS variables are written once, when the document is served. An appearance change now rebuilds the navigator at the current locator, so the open page and its pager neighbours are all served afresh with the new theme, in both directions. The reader's chrome follows the reader's theme throughout: the top bar, bottom slider, appearance sheet, table of contents, search, dictionary, quotes, bookmarks, the finished card and the bookmark ribbon all draw the page theme's own tones, sepia around a sepia page and black-and-white around an E-Ink one. (From 1.36.7 and 1.36.8.)
+- **E-ink mode reaches everything that turns a page.** Edge taps, quote jumps and bookmark jumps turn without animation on e-ink; the bars drop their shadows and slide animation, and the accent colour gives way to flat black and white. (From 1.36.7.)
+- **The theme-change rebuild cannot cancel the reader's lifecycle.** The per-navigator scope was created from `lifecycleScope.coroutineContext`, which keeps the activity's own Job, so the rebuild's cancel() cancelled `lifecycleScope` itself for the rest of the reading session — search, quotes, bookmarks and translation launched from it would never run. The scope is now a SupervisorJob parented to the activity's job. (Found in review, fixed in 1.36.9.)
+- **The reader bars sit on the reader's tones.** The two bar surfaces used the library scheme's surface colour; they now take the page theme's chrome colour directly. (Found in review, fixed in 1.36.9.)
+- **The guides align with the reorganised shelves** (1.36.6), and the update check reads a release that exists (1.36.5).
+
 ## [1.36.8]
+### Note
+- Experimental test build, superseded by 1.36.9. Its theme-change behaviour is carried forward; the review fixes above are new in 1.36.9.
 ### Fixed
 - **A theme change now genuinely reaches the page.** The first attempt in 1.36.7 scrolled the open page to its start and back, which does nothing: Readium's `go()` on a loaded page only scrolls it, and the page's CSS variables are written once, when the document is served. So the text kept the old theme while the window, bars and warm tint had already changed — warm tint over a dark page, the well-done turkey, still served. An appearance change now rebuilds the navigator at the current locator, so the open page and its pager neighbours are all served afresh with the new theme, in both directions. The bars and menus keep the reader's own tones meanwhile, so there is no flash of the library theme.
 - **The reader's chrome follows the reader's theme.** (Carried from 1.36.7.)
@@ -16,13 +28,13 @@ Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 
 ## [1.36.6]
 ### Note
-- This is the stable release. It keeps the 1.36.5 fixes and aligns both user guides with the reorganised library drawer.
+- Prepared and tagged only as an experimental test build; never released stable. Its guide alignment is carried by 1.36.9.
 ### Fixed
 - **The guides now describe the current shelves.** The menu sections are Reading status, Formats, Custom shelves and Add & scan. EPUB has its own format shelf beside PDF, Comics and To Convert; in Custom shelves, + Create shelf comes first and Not in a custom shelf is last.
 
 ## [1.36.5]
 ### Note
-- The stable release before 1.36.6. It carries the 1.36.4 update-check fix and returns Credits to Settings instead of dropping the reader into the guide's topic list.
+- The stable release before 1.36.9. It carries the 1.36.4 update-check fix and returns Credits to Settings instead of dropping the reader into the guide's topic list.
 ### Fixed
 - **Credits now goes back to Settings.** The Credits button opens the Licenses and Credits page inside the user guide, and its two-level Back first showed the whole guide. Because it was reached from Settings, Back now reopens Settings directly; topics opened by hand from the guide still return to the topic list as before.
 - **Settings remembers its scroll position.** Opening a submenu such as Additional features removed the main settings sheet from composition and discarded its scroll state, so Back always landed at the top. The main sheet and each submenu now keep their own scroll position while Settings remains open.

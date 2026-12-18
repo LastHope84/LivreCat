@@ -39,6 +39,7 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -211,7 +212,6 @@ class ReaderActivity : FragmentActivity() {
     private var finishedHereState = false
     private var navigatorViewScope: CoroutineScope? = null
     private var appearanceReloadJob: Job? = null
-    private var reloadGeneration = 0
 
     private var searchQuery by mutableStateOf("")
     private var isSearchingBook by mutableStateOf(false)
@@ -284,7 +284,9 @@ class ReaderActivity : FragmentActivity() {
                 MyEbookTheme(
                     mode = if (theme.isDarkChrome) AppThemeMode.DARK else AppThemeMode.LIGHT,
                     forceDark = theme.isDarkChrome,
-                    ownsWindowBars = false
+                    ownsWindowBars = false,
+                    monoSurface = if (theme == ReaderPageTheme.EINK) theme.chromeSurface else null,
+                    monoOnSurface = if (theme == ReaderPageTheme.EINK) theme.chromeOnSurface else null
                 ) {
                     CompositionLocalProvider(
                         LocalContentColor provides theme.chromeOnSurface,
@@ -586,7 +588,9 @@ class ReaderActivity : FragmentActivity() {
                 MyEbookTheme(
                     mode = if (theme.isDarkChrome) AppThemeMode.DARK else AppThemeMode.LIGHT,
                     forceDark = theme.isDarkChrome,
-                    ownsWindowBars = false
+                    ownsWindowBars = false,
+                    monoSurface = if (theme == ReaderPageTheme.EINK) theme.chromeSurface else null,
+                    monoOnSurface = if (theme == ReaderPageTheme.EINK) theme.chromeOnSurface else null
                 ) {
                     CompositionLocalProvider(
                         LocalContentColor provides theme.chromeOnSurface,
@@ -662,7 +666,9 @@ class ReaderActivity : FragmentActivity() {
                 MyEbookTheme(
                     mode = if (theme.isDarkChrome) AppThemeMode.DARK else AppThemeMode.LIGHT,
                     forceDark = theme.isDarkChrome,
-                    ownsWindowBars = false
+                    ownsWindowBars = false,
+                    monoSurface = if (theme == ReaderPageTheme.EINK) theme.chromeSurface else null,
+                    monoOnSurface = if (theme == ReaderPageTheme.EINK) theme.chromeOnSurface else null
                 ) {
                     CompositionLocalProvider(LocalContentColor provides theme.chromeOnSurface) {
                 val marked = bookmarkOverride ?: (currentBookmark() != null)
@@ -812,8 +818,16 @@ class ReaderActivity : FragmentActivity() {
     // with the navigator after a theme change, because its collectors are
     // bound to the fragment instance they were started against.
     private fun attachNavigator(pub: Publication, initialLocator: Locator?, bookUri: Uri) {
+        // A SupervisorJob of its own, parented to the activity's: passing
+        // lifecycleScope.coroutineContext as-is would reuse the activity's
+        // own Job (CoroutineScope() keeps a context's Job when it has one),
+        // and the cancel() below would then cancel lifecycleScope itself for
+        // the rest of the reading session. Child of the lifecycle's job means
+        // it still dies with the activity.
         navigatorViewScope?.cancel()
-        navigatorViewScope = CoroutineScope(lifecycleScope.coroutineContext)
+        navigatorViewScope = CoroutineScope(
+            lifecycleScope.coroutineContext + SupervisorJob(lifecycleScope.coroutineContext[Job])
+        )
         val viewScope = navigatorViewScope!!
 
         val selectionCallback = object : ActionMode.Callback {
