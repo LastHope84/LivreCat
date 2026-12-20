@@ -177,7 +177,7 @@ jobs:
           VERSION="${TAG#v}"
           CODE=$(grep -oP '^versionCode=\K[0-9]+' version.properties)
           BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          printf '{\n  "versionName": "%s",\n  "versionCode": %s,\n  "url": "https://github.com/LastHope84/MyEbookApp/releases/download/%s/LivreCat-%s.apk",\n  "builtAt": "%s",\n  "mirror": "https://rhealyn.clodhost.com/downloads/LivreCat-latest.apk"\n}\n' \
+          printf '{\n  "versionName": "%s",\n  "versionCode": %s,\n  "url": "https://github.com/LastHope84/LivreCat/releases/download/%s/LivreCat-%s.apk",\n  "builtAt": "%s",\n  "mirror": "https://rhealyn.clodhost.com/downloads/LivreCat-latest.apk"\n}\n' \
             "$VERSION" "$CODE" "$TAG" "$TAG" "$BUILT_AT" > update.json
           cat update.json
           git config user.name "github-actions[bot]"

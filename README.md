@@ -3,8 +3,8 @@
 **A personal ebook reader for Android.** EPUB, PDF, CBZ and CBR, on your own shelves, with no
 account and no analytics — the library lives on the device and nowhere else.
 
-[![Release](https://img.shields.io/github/v/release/LastHope84/MyEbookApp?label=release&color=7E22CE)](https://github.com/LastHope84/MyEbookApp/releases/latest)
-[![Build](https://github.com/LastHope84/MyEbookApp/actions/workflows/build.yml/badge.svg)](https://github.com/LastHope84/MyEbookApp/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/LastHope84/LivreCat?label=release&color=7E22CE)](https://github.com/LastHope84/LivreCat/releases/latest)
+[![Build](https://github.com/LastHope84/LivreCat/actions/workflows/build.yml/badge.svg)](https://github.com/LastHope84/LivreCat/actions/workflows/build.yml)
 [![Licence](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Android%208%2B-3DDC84)](https://developer.android.com)
 
@@ -13,7 +13,7 @@ is unchanged, so it installs over earlier builds as an ordinary update.
 
 ## Download
 
-- **GitHub**: <https://github.com/LastHope84/MyEbookApp/releases/latest>
+- **GitHub**: <https://github.com/LastHope84/LivreCat/releases/latest>
 - **Mirror**: <https://rhealyn.clodhost.com/downloads/LivreCat-latest.apk>
 
 The APK is signed with the project keystore, so it installs over any earlier build of the same
@@ -148,7 +148,7 @@ when preparing a release; `-PversionCode=` and `-PversionName=` override them fo
    (a symlink to the numbered build), `LivreCat-<version>.apk`, and `update.json`, which the app
    reads once a day:
    ```json
-   {"versionName":"1.33.6","versionCode":380,"url":"https://github.com/LastHope84/MyEbookApp/releases/download/v1.33.6/LivreCat-v1.33.6.apk","builtAt":"2026-12-06T03:36:26Z","mirror":"https://rhealyn.clodhost.com/downloads/LivreCat-latest.apk"}
+   {"versionName":"1.33.6","versionCode":380,"url":"https://github.com/LastHope84/LivreCat/releases/download/v1.33.6/LivreCat-v1.33.6.apk","builtAt":"2026-12-06T03:36:26Z","mirror":"https://rhealyn.clodhost.com/downloads/LivreCat-latest.apk"}
    ```
    `url` points at the GitHub release asset, not the server: a download from an unfamiliar domain is
    what a careful reader refuses. `versionCode` must be higher than the installed one. Both files
@@ -163,7 +163,7 @@ when preparing a release; `-PversionCode=` and `-PversionName=` override them fo
 To mark a build stable:
 
 ```sh
-cd ~/projects/MyEbookApp
+cd ~/projects/LivreCat
 # confirm the APK and update.json on the server match this version first
 git commit -am "Mark X.Y.Z as the stable release"
 git tag vX.Y.Z

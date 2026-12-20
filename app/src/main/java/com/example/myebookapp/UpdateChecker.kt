@@ -19,7 +19,7 @@ import org.json.JSONObject
  * request only fetches that one file.
  */
 object UpdateChecker {
-    const val INDEX_URL = "https://raw.githubusercontent.com/LastHope84/MyEbookApp/main/update.json"
+    const val INDEX_URL = "https://raw.githubusercontent.com/LastHope84/LivreCat/main/update.json"
 
     data class Release(val versionName: String, val url: String?)
 

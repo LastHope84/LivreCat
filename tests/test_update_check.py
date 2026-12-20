@@ -16,7 +16,7 @@ class UpdateCheckTest(unittest.TestCase):
         # idle, and a check that depends on it times out and looks broken. The
         # APK is still mirrored there; only the version check moved.
         self.assertIn(
-            'https://raw.githubusercontent.com/LastHope84/MyEbookApp/main/update.json', CHECKER)
+            'https://raw.githubusercontent.com/LastHope84/LivreCat/main/update.json', CHECKER)
         self.assertEqual(CHECKER.count('http://'), 0)
         self.assertNotIn('api.github.com', CHECKER)
         self.assertNotIn('rhealyn.clodhost.com', CHECKER)
