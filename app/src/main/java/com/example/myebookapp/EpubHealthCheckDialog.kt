@@ -136,9 +136,14 @@ internal fun EpubHealthCheckDialog(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
+                val canFix = report?.let { it.deadSpineRefs > 0 } == true
                 Text(
-                    "Checking only reads the file. Nothing is changed unless you press Fix; the one automatic repair " +
-                        "removes reading-order entries that point at nothing.",
+                    if (canFix) {
+                        "Checking only reads the file. Nothing is changed unless you press Fix; the one automatic repair " +
+                            "removes reading-order entries that point at nothing."
+                    } else {
+                        "Checking only reads the file — nothing has been changed. No automatic fix is needed for these notes."
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant
                 )

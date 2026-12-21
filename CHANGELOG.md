@@ -3,6 +3,9 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.1]
+### Fixed
+- **Check book no longer mentions a Fix button that is not there.** When a book has only informational notes (like a harmless file not listed in the manifest) and no dead reading-order entries, the dialog now says so plainly: "Checking only reads the file — nothing has been changed. No automatic fix is needed for these notes." The Fix button appears only when there really are dead spine links to remove.
 ## [1.37.0]
 ### Note
 - First step of the Calibreification pass: **Check book** and **regular-expression find & replace with preview**. Both live in the reader's experimental Book editor menu, next to Fix text, Chapters and Stylesheets.

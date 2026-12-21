@@ -69,6 +69,7 @@ class HealthCheckWiringTest(unittest.TestCase):
     def test_checking_explains_that_it_reads_only(self):
         self.assertIn('Checking only reads the file', DIALOG)
         self.assertIn('Nothing is changed unless you press Fix', DIALOG)
+        self.assertIn('No automatic fix is needed for these notes.', DIALOG)
 
     def test_a_successful_fix_offers_to_reopen_the_book(self):
         self.assertIn('Reopen the book', DIALOG)
