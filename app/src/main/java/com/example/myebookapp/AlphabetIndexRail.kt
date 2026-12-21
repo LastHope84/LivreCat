@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyGridState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,14 +41,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/**
+ * Watches the shelf's first visible item on its own, so scrolling the book list
+ * moves the rail's bubble without recomposing the whole library screen.
+ */
+@Composable
+fun AlphabetIndexRailHost(
+    index: AlphabetIndex,
+    listState: LazyListState,
+    gridState: LazyGridState,
+    listMode: Boolean,
+    reversed: Boolean,
+    onJump: (Char) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val position = if (listMode) listState.firstVisibleItemIndex else gridState.firstVisibleItemIndex
+    val current = index.letterAt(position, reversed)
+    AlphabetIndexRail(index, currentLetter = current, onJump = onJump, modifier = modifier)
+}
+
 @Composable
 fun AlphabetIndexRail(
     index: AlphabetIndex,
+    currentLetter: Char? = null,
     onJump: (Char) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val letters = AlphabetIndex.LETTERS
     var active by remember { mutableStateOf<Char?>(null) }
+    val focused = active ?: currentLetter
     var bubbleHeight by remember { mutableIntStateOf(0) }
     val haptics = LocalHapticFeedback.current
     val jump by rememberUpdatedState(onJump)
@@ -114,7 +137,7 @@ fun AlphabetIndexRail(
                         Text(
                             text = letter.toString(),
                             color = when {
-                                letter == active -> MaterialTheme.colorScheme.primary
+                                letter == focused -> MaterialTheme.colorScheme.primary
                                 letter in index.present -> MaterialTheme.colorScheme.onSurface
                                 else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                             },
@@ -126,7 +149,7 @@ fun AlphabetIndexRail(
                     }
                 }
             }
-            active?.let { letter ->
+            focused?.let { letter ->
                 val centerY = slot * (letters.indexOf(letter) + 0.5f)
                 val measured = with(LocalDensity.current) { bubbleHeight.toDp() }
                 val half = if (bubbleHeight > 0) measured / 2 else 24.dp

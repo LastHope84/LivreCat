@@ -777,12 +777,11 @@ LaunchedEffect(listMode) {
     if (listMode) listState.requestScrollToItem(gridState.firstVisibleItemIndex)
     else gridState.requestScrollToItem(listState.firstVisibleItemIndex)
 }
-LaunchedEffect(pendingJump, paged.loadState.refresh) {
+LaunchedEffect(pendingJump, paged.loadState.refresh, listMode) {
     val target = pendingJump ?: return@LaunchedEffect
     if (paged.loadState.refresh !is LoadState.Loading) {
         pendingJump = null
-        listState.requestScrollToItem(target)
-        gridState.requestScrollToItem(target)
+        if (listMode) listState.scrollToItem(target) else gridState.scrollToItem(target)
     }
 }
 fun jumpTo(letter: Char) {
@@ -791,9 +790,10 @@ fun jumpTo(letter: Char) {
     if (count <= 0) return
     val target = idx.target(letter, sortReversed).coerceIn(0, count - 1)
     if (paged.loadState.refresh is LoadState.Loading) pendingJump = target
-    else {
-        listState.requestScrollToItem(target)
-        gridState.requestScrollToItem(target)
+    else scp.launch {
+        // scrollToItem, unlike requestScrollToItem, runs Paging's placeholder jump
+        // so a far letter actually loads the books around it.
+        if (listMode) listState.scrollToItem(target) else gridState.scrollToItem(target)
     }
 }
 
@@ -1025,7 +1025,7 @@ Text(message, modifier = Modifier.padding(20.dp), style = MaterialTheme.typograp
 } else {
 Box(Modifier.fillMaxSize()) {
 if (listMode) {
-LazyColumn(contentPadding = PaddingValues(top = 6.dp, bottom = 6.dp, end = if (railSpace) 32.dp else 0.dp), state = listState, modifier = Modifier.fillMaxSize()) {
+LazyColumn(contentPadding = PaddingValues(top = 6.dp, bottom = 6.dp, end = if (railSpace) 44.dp else 0.dp), state = listState, modifier = Modifier.fillMaxSize()) {
 items(paged.itemCount, key=paged.itemKey{it.id}) { i ->
     val b = paged[i]
     if (b != null) {
@@ -1046,7 +1046,7 @@ items(paged.itemCount, key=paged.itemKey{it.id}) { i ->
 }
 }
 if (showRail) alphabetIndex?.let { idx ->
-    AlphabetIndexRail(idx, onJump = { jumpTo(it) }, modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(28.dp).padding(end = 4.dp))
+    AlphabetIndexRailHost(idx, listState, gridState, listMode, sortReversed, onJump = { jumpTo(it) }, modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(28.dp).padding(end = 4.dp))
 }
 }
 }

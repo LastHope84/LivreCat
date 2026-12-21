@@ -15,12 +15,31 @@ data class AlphabetIndex(
     private val startsAsc: Map<Char, Int>,
     private val startsDesc: Map<Char, Int>,
     val present: Set<Char>,
-    val counts: Map<Char, Int>
+    val counts: Map<Char, Int>,
+    private val entries: List<RailEntry> = emptyList()
 ) {
     fun target(letter: Char, reversed: Boolean): Int {
         if (total <= 0) return 0
         val index = (if (reversed) startsDesc[letter] else startsAsc[letter]) ?: 0
         return index.coerceIn(0, total - 1)
+    }
+
+    /** The rail letter of the group containing a paged-list position. */
+    fun letterAt(position: Int, reversed: Boolean): Char? {
+        if (total <= 0 || entries.isEmpty()) return null
+        val shown = (if (reversed) total - 1 - position else position).coerceIn(0, total - 1)
+        var low = 0
+        var high = entries.size - 1
+        while (low <= high) {
+            val mid = (low + high) ushr 1
+            val entry = entries[mid]
+            when {
+                shown < entry.start -> high = mid - 1
+                shown >= entry.start + entry.count -> low = mid + 1
+                else -> return entry.letter
+            }
+        }
+        return null
     }
 
     companion object {
@@ -61,7 +80,7 @@ data class AlphabetIndex(
                 asc[letter] = first.start
                 desc[letter] = total - (last.start + last.count)
             }
-            return AlphabetIndex(total, asc, desc, present, counts)
+            return AlphabetIndex(total, asc, desc, present, counts, entries)
         }
 
         /** Maps a first character to its rail letter; anything outside A-Z becomes '#'. */

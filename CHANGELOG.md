@@ -3,6 +3,11 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.4]
+### Fixed
+- **The A–Z rail now moves with the shelf and jumps reliably.** The bubble beside the rail shows the section currently at the top of the list and moves as you scroll, and it follows your finger when you tap or drag a letter. Tapping or dragging now scrolls through the paged library properly (instead of only requesting a position that Paging never loaded), so jumping to a far letter like S really lands on S. The list view also reserves the same margin as the grid so the bubble does not cover book titles.
+### Tests
+- Unit tests for mapping list positions back to rail letters (including reversed order, accents and numbers/symbols) plus source-level rail wiring tests; the 363-test suite passes.
 ## [1.37.3]
 ### Fixed
 - **Interrupted scans saved by an older version also show their progress.** A checkpoint written before 1.37.2 has no saved counters, so it still displayed zeros after updating. When those counters are missing, they are rebuilt from the library itself (books present, details already read, details still pending), and the message names the interrupted stage. Existing in-progress checkpoints start working without resuming first.

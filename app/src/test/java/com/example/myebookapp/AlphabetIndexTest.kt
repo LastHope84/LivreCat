@@ -97,6 +97,37 @@ class AlphabetIndexTest {
         assertEquals('#', AlphabetIndex.railLetter(""))
     }
 
+    @Test fun letterAtFollowsTheVisiblePosition() {
+        val i = index("A" to 2, "C" to 3)
+        assertEquals('A', i.letterAt(0, false))
+        assertEquals('A', i.letterAt(1, false))
+        assertEquals('C', i.letterAt(2, false))
+        assertEquals('C', i.letterAt(4, false))
+        assertEquals('C', i.letterAt(0, true))
+        assertEquals('C', i.letterAt(2, true))
+        assertEquals('A', i.letterAt(3, true))
+        assertEquals('A', i.letterAt(4, true))
+        assertNull(index().letterAt(0, false))
+    }
+
+    @Test fun letterAtHandlesAccentedAndSpecialGroups() {
+        val accented = index("A" to 2, "E" to 3, "É" to 4)
+        assertEquals('A', accented.letterAt(0, false))
+        assertEquals('E', accented.letterAt(2, false))
+        assertEquals('E', accented.letterAt(8, false))
+        assertEquals('E', accented.letterAt(0, true))
+        assertEquals('E', accented.letterAt(6, true))
+        assertEquals('A', accented.letterAt(7, true))
+        assertEquals('A', accented.letterAt(8, true))
+
+        val special = index("-" to 2, "A" to 3)
+        assertEquals('#', special.letterAt(0, false))
+        assertEquals('#', special.letterAt(1, false))
+        assertEquals('A', special.letterAt(2, false))
+        assertEquals('A', special.letterAt(0, true))
+        assertEquals('#', special.letterAt(4, true))
+    }
+
     @Test fun targetsStayInsideTheList() {
         val i = index("A" to 2, "C" to 3)
         for (letter in AlphabetIndex.LETTERS) {
