@@ -146,6 +146,13 @@ object LibraryScanner {
             .edit().remove(rootUri.toString()).apply()
     }
 
+    private fun restoredPhaseLabel(isPaused: Boolean, queuedFolders: Int, metadataLeft: Int): String = when {
+        isPaused -> "Scan paused"
+        queuedFolders > 0 -> "Scan interrupted while scanning folders — resume to continue"
+        metadataLeft > 0 -> "Scan interrupted while reading book details — resume to continue"
+        else -> "Scan interrupted — resume to continue"
+    }
+
     /** Called from visible UI only; never starts work automatically on process launch. */
     fun restore(context: Context) = synchronized(lock) {
         if (activeJob?.isActive == true) return@synchronized
@@ -154,6 +161,7 @@ object LibraryScanner {
         val savedMode = mode(context)
         if (savedMode == PAUSED || savedMode == INTERRUPTED) {
             paused.value = savedMode == PAUSED
+            val hasSavedProgress = prefs(context).contains("progress_found")
             val (found, processed, left) = savedProgress(context)
             val queued = roots(context).size
             _status.value = ScanStatus(
@@ -163,13 +171,36 @@ object LibraryScanner {
                 metadataProcessed = processed,
                 metadataLeft = left,
                 queuedFolders = queued,
-                phaseLabel = when {
-                    savedMode == PAUSED -> "Scan paused"
-                    queued > 0 -> "Scan interrupted while scanning folders — resume to continue"
-                    left > 0 -> "Scan interrupted while reading book details — resume to continue"
-                    else -> "Scan interrupted — resume to continue"
-                }
+                phaseLabel = restoredPhaseLabel(savedMode == PAUSED, queued, left)
             )
+            if (!hasSavedProgress) {
+                // A checkpoint written before progress was saved has no counters.
+                // Rebuild them from the library itself so the panel is not blank.
+                scope.launch {
+                    val totals = runCatching {
+                        val dao = AppDatabase.getInstance(context).bookDao()
+                        val total = dao.countAllBooks()
+                        val pending = dao.countPendingMetadata()
+                        Triple(total, (total - pending).coerceAtLeast(0), pending)
+                    }.getOrNull() ?: return@launch
+                    synchronized(lock) {
+                        val current = _status.value
+                        if (mode(context) == savedMode && current.canResume &&
+                            current.filesFoundInPass == 0 && current.metadataProcessed == 0 && current.metadataLeft == 0
+                        ) {
+                            _status.update {
+                                it.copy(
+                                    filesFoundInPass = totals.first,
+                                    metadataProcessed = totals.second,
+                                    metadataLeft = totals.third,
+                                    phaseLabel = restoredPhaseLabel(savedMode == PAUSED, queued, totals.third)
+                                )
+                            }
+                            saveProgress(context)
+                        }
+                    }
+                }
+            }
         }
     }
 

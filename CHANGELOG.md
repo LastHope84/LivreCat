@@ -3,6 +3,11 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.3]
+### Fixed
+- **Interrupted scans saved by an older version also show their progress.** A checkpoint written before 1.37.2 has no saved counters, so it still displayed zeros after updating. When those counters are missing, they are rebuilt from the library itself (books present, details already read, details still pending), and the message names the interrupted stage. Existing in-progress checkpoints start working without resuming first.
+### Tests
+- The scan-progress tests now cover the legacy-checkpoint fallback; the 358-test suite passes.
 ## [1.37.2]
 ### Fixed
 - **An interrupted scan remembers how far it got.** The books-added, details-read and pending counters now live in the scan checkpoint, not only in memory, so closing and reopening the app on an interrupted scan still shows the real figures instead of zeros. The message also says which stage was interrupted: scanning folders or reading book details. Resuming continues from the same numbers, and starting a fresh scan or stopping one clears them.

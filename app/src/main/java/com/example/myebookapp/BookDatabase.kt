@@ -251,6 +251,7 @@ interface BookDao {
     @Query("SELECT id, uriString, fileName, fileSize, lastOpenedAt, progressPercent, (coverPath IS NOT NULL) AS hasCover FROM books WHERE fileSize > 0") suspend fun getDuplicateCandidates(): List<BookDuplicateRow>
     @Query("SELECT LOWER(fileName) || '|' || fileSize FROM books WHERE fileSize > 0") suspend fun getAllNameSizeKeys(): List<String>
     @Query("SELECT COUNT(*) FROM books WHERE format IN ('EPUB', 'CBZ', 'CBR', 'PDF') AND metadataExtracted = 0") suspend fun countPendingMetadata(): Int
+    @Query("SELECT COUNT(*) FROM books") suspend fun countAllBooks(): Int
     @Query("SELECT * FROM books WHERE format IN ('EPUB', 'CBZ', 'CBR', 'PDF') AND metadataExtracted = 0 AND id > :afterId ORDER BY id ASC LIMIT :limit") suspend fun getPendingMetadataAfter(afterId: Long, limit: Int): List<BookEntity>
     @Query("UPDATE books SET metadataExtracted = 1 WHERE id = :id AND metadataExtracted = 0") suspend fun markMetadataFailed(id: Long): Int
     @Query("SELECT * FROM books WHERE lastOpenedAt > 0 AND (:showConvertedOriginals OR NOT EXISTS (SELECT 1 FROM conversion_links cl WHERE cl.sourceBookId = books.id)) ORDER BY lastOpenedAt DESC LIMIT 1") suspend fun getLastOpenedOnce(showConvertedOriginals: Boolean = false): BookEntity?

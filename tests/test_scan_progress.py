@@ -9,7 +9,7 @@ SCANNER = (ROOT / 'app/src/main/java/com/example/myebookapp/LibraryScanner.kt').
 class ScanProgressPersistenceTest(unittest.TestCase):
     def test_counters_are_saved_in_the_scan_checkpoint(self):
         for key in ('progress_found', 'progress_processed', 'progress_left'):
-            self.assertEqual(SCANNER.count('"%s"' % key), 3, key)
+            self.assertGreaterEqual(SCANNER.count('"%s"' % key), 3, key)
         self.assertIn('private fun savedProgress(', SCANNER)
         self.assertIn('private fun saveProgress(', SCANNER)
         self.assertIn('private fun clearProgress(', SCANNER)
@@ -43,6 +43,18 @@ class ScanProgressPersistenceTest(unittest.TestCase):
         self.assertIn('filesFoundInPass = if (fresh) 0 else it.filesFoundInPass', body)
         self.assertIn('metadataProcessed = if (fresh) 0 else it.metadataProcessed', body)
         self.assertIn('metadataLeft = if (fresh) 0 else it.metadataLeft', body)
+
+    def test_old_checkpoints_get_their_counters_from_the_library(self):
+        start = SCANNER.index('fun restore(context: Context)')
+        body = SCANNER[start:SCANNER.index('fun scanFolders(', start)]
+        self.assertIn('val hasSavedProgress = prefs(context).contains("progress_found")', body)
+        self.assertIn('if (!hasSavedProgress)', body)
+        self.assertIn('dao.countAllBooks()', body)
+        self.assertIn('dao.countPendingMetadata()', body)
+        self.assertIn('filesFoundInPass = totals.first', body)
+        self.assertIn('metadataLeft = totals.third', body)
+        db = (ROOT / 'app/src/main/java/com/example/myebookapp/BookDatabase.kt').read_text()
+        self.assertIn('@Query("SELECT COUNT(*) FROM books") suspend fun countAllBooks(): Int', db)
 
     def test_stop_and_complete_clear_the_saved_counters(self):
         stop = SCANNER.index('fun stopScan(')
