@@ -28,10 +28,10 @@ highlights with notes, duplicate cleanup, backup/restore.
 - [ ] Global bookmarks manager across books (list, jump, remove).
 
 ### Batch B — Book repair and polish
-- [ ] Check book: EPUB health check (missing manifest resources, spine
+- [x] Check book: EPUB health check (missing manifest resources, spine
       references, broken internal links, orphan files, missing cover/title/
       language) with a clear report and safe fixes where possible.
-- [ ] Find and replace upgrade: regular-expression mode and a preview/count of
+- [x] Find and replace upgrade: regular-expression mode and a preview/count of
       matches before changing the file (plain whole-book replace already exists).
 - [ ] Merge / split: join books into an omnibus or split one EPUB into parts,
       keeping progress and highlights with the parts.
