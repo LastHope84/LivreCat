@@ -18,11 +18,11 @@ class AlphabetRailTest(unittest.TestCase):
         self.assertIn('currentLetter: Char? = null', RAIL)
         self.assertIn('AlphabetIndexRailHost(idx, listState, gridState, listMode, sortReversed', MAIN)
 
-    def test_bubble_tracks_visible_section_and_finger(self):
+    def test_bubble_shows_only_while_touching_but_current_letter_stays_highlighted(self):
         self.assertIn('val focused = active ?: currentLetter', RAIL)
-        self.assertIn('focused?.let { letter ->', RAIL)
+        self.assertIn('active?.let { letter ->', RAIL)
         self.assertIn('letter == focused -> MaterialTheme.colorScheme.primary', RAIL)
-        self.assertNotIn('active?.let { letter ->\n                val centerY', RAIL)
+        self.assertNotIn('focused?.let { letter ->\n                val centerY', RAIL)
 
     def test_index_maps_positions_to_letters(self):
         self.assertIn('fun letterAt(position: Int, reversed: Boolean): Char?', INDEX)

@@ -149,7 +149,7 @@ fun AlphabetIndexRail(
                     }
                 }
             }
-            focused?.let { letter ->
+            active?.let { letter ->
                 val centerY = slot * (letters.indexOf(letter) + 0.5f)
                 val measured = with(LocalDensity.current) { bubbleHeight.toDp() }
                 val half = if (bubbleHeight > 0) measured / 2 else 24.dp
