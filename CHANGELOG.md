@@ -3,6 +3,11 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.2]
+### Fixed
+- **An interrupted scan remembers how far it got.** The books-added, details-read and pending counters now live in the scan checkpoint, not only in memory, so closing and reopening the app on an interrupted scan still shows the real figures instead of zeros. The message also says which stage was interrupted: scanning folders or reading book details. Resuming continues from the same numbers, and starting a fresh scan or stopping one clears them.
+### Tests
+- New source-level tests for scan progress persistence; the 357-test suite passes.
 ## [1.37.1]
 ### Fixed
 - **Check book no longer mentions a Fix button that is not there.** When a book has only informational notes (like a harmless file not listed in the manifest) and no dead reading-order entries, the dialog now says so plainly: "Checking only reads the file — nothing has been changed. No automatic fix is needed for these notes." The Fix button appears only when there really are dead spine links to remove.

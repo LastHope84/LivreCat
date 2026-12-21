@@ -66,6 +66,34 @@ object LibraryScanner {
         }
     }
 
+    // The counters live in the checkpoint too, so an interrupted scan opened
+    // again still says how far it got instead of starting at 0.
+    private fun savedProgress(context: Context): Triple<Int, Int, Int> {
+        val p = prefs(context)
+        return Triple(
+            p.getInt("progress_found", 0),
+            p.getInt("progress_processed", 0),
+            p.getInt("progress_left", 0)
+        )
+    }
+
+    private fun saveProgress(context: Context) {
+        val current = _status.value
+        prefs(context).edit()
+            .putInt("progress_found", current.filesFoundInPass)
+            .putInt("progress_processed", current.metadataProcessed)
+            .putInt("progress_left", current.metadataLeft)
+            .apply()
+    }
+
+    private fun clearProgress(context: Context) {
+        prefs(context).edit()
+            .remove("progress_found")
+            .remove("progress_processed")
+            .remove("progress_left")
+            .apply()
+    }
+
     fun logTts(context: Context, message: String) = log(context, "TTS: $message")
 
     fun logEvent(context: Context, message: String) = log(context, message)
@@ -126,11 +154,21 @@ object LibraryScanner {
         val savedMode = mode(context)
         if (savedMode == PAUSED || savedMode == INTERRUPTED) {
             paused.value = savedMode == PAUSED
+            val (found, processed, left) = savedProgress(context)
+            val queued = roots(context).size
             _status.value = ScanStatus(
                 isPaused = savedMode == PAUSED,
                 canResume = true,
-                queuedFolders = roots(context).size,
-                phaseLabel = if (savedMode == PAUSED) "Scan paused" else "Scan interrupted — resume to continue"
+                filesFoundInPass = found,
+                metadataProcessed = processed,
+                metadataLeft = left,
+                queuedFolders = queued,
+                phaseLabel = when {
+                    savedMode == PAUSED -> "Scan paused"
+                    queued > 0 -> "Scan interrupted while scanning folders — resume to continue"
+                    left > 0 -> "Scan interrupted while reading book details — resume to continue"
+                    else -> "Scan interrupted — resume to continue"
+                }
             )
         }
     }
@@ -144,6 +182,20 @@ object LibraryScanner {
                 val old = mode(app)
                 // Adding a folder must not silently undo an explicit pause.
                 val next = if (old == PAUSED) PAUSED else RUNNING
+                val fresh = old == STOPPED
+                if (fresh) clearProgress(app)
+                val (savedFound, savedProcessed, savedLeft) = if (fresh) Triple(0, 0, 0) else savedProgress(app)
+                if (!fresh && (savedFound > 0 || savedProcessed > 0 || savedLeft > 0)) {
+                    // After a process restart the live status is empty; take the
+                    // saved counters before continuing.
+                    _status.update {
+                        it.copy(
+                            filesFoundInPass = maxOf(it.filesFoundInPass, savedFound),
+                            metadataProcessed = maxOf(it.metadataProcessed, savedProcessed),
+                            metadataLeft = if (it.metadataLeft > 0) it.metadataLeft else savedLeft
+                        )
+                    }
+                }
                 save(app, next, queue)
                 log(app, "Scan requested: ${queue.size} folder(s), mode=$next")
                 _status.update {
@@ -152,6 +204,9 @@ object LibraryScanner {
                         queuedFolders = queue.size,
                         canResume = next == PAUSED,
                         isPaused = next == PAUSED,
+                        filesFoundInPass = if (fresh) 0 else it.filesFoundInPass,
+                        metadataProcessed = if (fresh) 0 else it.metadataProcessed,
+                        metadataLeft = if (fresh) 0 else it.metadataLeft,
                         phaseLabel = if (next == PAUSED) "Scan paused" else "Starting scan…",
                         warning = null,
                         error = null
@@ -193,6 +248,7 @@ object LibraryScanner {
         try {
             synchronized(lock) {
                 save(app, STOPPED, emptyList())
+                clearProgress(app)
                 generation++
                 paused.value = false
                 activeJob?.cancel()
@@ -308,10 +364,15 @@ object LibraryScanner {
                         val savedMode = mode(context)
                         if (savedMode != RUNNING && savedMode != PAUSED) throw CancellationException("Scan no longer active")
                         val isPaused = savedMode == PAUSED
+                        val (found, processed, left) = savedProgress(context)
                         _status.value = ScanStatus(
                             isScanning = true,
                             isPaused = isPaused,
                             canResume = isPaused,
+                            filesFoundInPass = found,
+                            metadataProcessed = processed,
+                            metadataLeft = left,
+                            queuedFolders = roots(context).size,
                             phaseLabel = if (isPaused) "Scan paused" else "Preparing…"
                         )
                     }
@@ -320,6 +381,7 @@ object LibraryScanner {
                         val complete = synchronized(lock) {
                             if (generation == token && mode(context) == RUNNING && roots(context).isEmpty()) {
                                 save(context, STOPPED, emptyList())
+                                clearProgress(context)
                                 _status.update { it.copy(isScanning = false, phaseLabel = "Scan complete", queuedFolders = 0) }
                                 true
                             } else false
@@ -459,6 +521,7 @@ object LibraryScanner {
             dao.updateScanProvenanceBatch(batch)
             batch.clear()
             _status.update { it.copy(filesFoundInPass = it.filesFoundInPass + inserted) }
+            saveProgress(context)
         }
 
         while (queue.isNotEmpty()) {
@@ -556,6 +619,7 @@ object LibraryScanner {
                 phaseLabel = if (it.isPaused) it.phaseLabel else "Reading book details and covers… ${it.metadataProcessed}"
             )
         }
+        saveProgress(context)
         while (true) {
             checkpoint()
             val pending = dao.getPendingMetadataAfter(afterId, METADATA_BATCH)
@@ -607,6 +671,7 @@ object LibraryScanner {
                             phaseLabel = if (it.isPaused) it.phaseLabel else "Reading book details and covers… ${it.metadataProcessed + changed}"
                         )
                     }
+                    saveProgress(context)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: SecurityException) {
@@ -623,6 +688,7 @@ object LibraryScanner {
         }
         val remaining = dao.countPendingMetadata()
         _status.update { it.copy(metadataLeft = remaining) }
+        saveProgress(context)
         if (failed > 0) {
             val noun = if (failed == 1) "book" else "books"
             val pronoun = if (failed == 1) "it was" else "they were"
