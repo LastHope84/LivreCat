@@ -224,6 +224,13 @@ var showBulkShelves by remember { mutableStateOf(false) }
 var bulkFavoriteAction by remember { mutableStateOf<Boolean?>(null) }
 var selectedFavoriteCount by remember { mutableStateOf<Int?>(null) }
 var selectedConvertibleCount by remember { mutableStateOf<Int?>(null) }
+var selectedEpubCount by remember { mutableStateOf<Int?>(null) }
+var showMergeDialog by remember { mutableStateOf(false) }
+var mergeCandidates by remember { mutableStateOf<List<BookEntity>>(emptyList()) }
+var mergeTitle by remember { mutableStateOf("") }
+var mergeAuthor by remember { mutableStateOf("") }
+var mergeWorking by remember { mutableStateOf(false) }
+var mergeError by remember { mutableStateOf<String?>(null) }
 var showBulkShareConfirm by remember { mutableStateOf(false) }
 var bulkRemoveConfirm by remember { mutableStateOf(false) }
 var removingSelected by remember { mutableStateOf(false) }
@@ -883,11 +890,13 @@ Scaffold(topBar={ TopAppBar(navigationIcon={ IconButton(enabled=!bulkSaving, onC
         showBulkActions=true
         selectedFavoriteCount=null
         selectedConvertibleCount=null
+        selectedEpubCount=null
         val ids = selIds.toList()
         scp.launch {
             val selected = withContext(Dispatchers.IO) { dao.getByIds(ids) }
             selectedFavoriteCount = selected.count { it.isFavorite }
             selectedConvertibleCount = selected.count { it.format == "MOBI" || it.format == "AZW3" }
+            selectedEpubCount = selected.count { it.format == "EPUB" }
         }
     }) { Text("Actions") }
 } else {
@@ -1544,7 +1553,59 @@ showBulkActions.let { if (it) {
                 finally { bulkSaving=false }
             }
         }, modifier=Modifier.fillMaxWidth()) { Text("Convert MOBI / AZW3 books") }
+        if (selIds.size >= 2 && selectedEpubCount == selIds.size) TextButton(enabled=!mergeWorking, onClick={
+            showBulkActions=false
+            val ids=selIds.toList()
+            mergeWorking=true
+            scp.launch {
+                try {
+                    val selected=withContext(Dispatchers.IO) { dao.getByIds(ids) }
+                    check(selected.size == ids.size) { "Some selected books are no longer in the library. Nothing was merged." }
+                    val ordered=selected.sortedWith(compareBy<BookEntity> { it.seriesIndex ?: Double.MAX_VALUE }.thenBy { it.title.lowercase() }.thenBy { it.id })
+                    val authors=ordered.map { it.author.trim() }.filter { it.isNotBlank() && !it.equals("Unknown", true) }.distinct()
+                    mergeCandidates=ordered
+                    mergeTitle=if (ordered.size == 1) ordered[0].title else "${ordered[0].title} & ${ordered.size - 1} more"
+                    mergeAuthor=if (authors.size == 1) authors[0] else "Various Authors"
+                    mergeError=null
+                    showMergeDialog=true
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { Toast.makeText(ctx, "Could not load selected books: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show() }
+                finally { mergeWorking=false }
+            }
+        }, modifier=Modifier.fillMaxWidth()) { Text(if (mergeWorking) "Loading…" else "Merge into one book…") }
     } }, confirmButton={TextButton(onClick={showBulkActions=false}){Text("Done")}})
+} }
+showMergeDialog.let { if (it) {
+    AlertDialog(onDismissRequest={ if (!mergeWorking) showMergeDialog=false }, title={Text("Merge into one book")}, text={ Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+        Text("The selected EPUBs are joined in this order into a new library entry. The original books stay in your library; highlights, bookmarks and the reading position come along.", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        mergeCandidates.forEachIndexed { index, b ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                Text("${index + 1}. ${b.title}", modifier=Modifier.weight(1f), maxLines=2, overflow=TextOverflow.Ellipsis, style=MaterialTheme.typography.bodySmall)
+                TextButton(enabled=!mergeWorking && index > 0, onClick={ mergeCandidates = mergeCandidates.toMutableList().apply { add(index - 1, removeAt(index)) } }) { Text("↑") }
+                TextButton(enabled=!mergeWorking && index < mergeCandidates.lastIndex, onClick={ mergeCandidates = mergeCandidates.toMutableList().apply { add(index + 1, removeAt(index)) } }) { Text("↓") }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value=mergeTitle, onValueChange={ mergeTitle=it }, label={ Text("Title") }, singleLine=true, enabled=!mergeWorking, modifier=Modifier.fillMaxWidth())
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(value=mergeAuthor, onValueChange={ mergeAuthor=it }, label={ Text("Author") }, singleLine=true, enabled=!mergeWorking, modifier=Modifier.fillMaxWidth())
+        mergeError?.let { Text(it, color=MaterialTheme.colorScheme.error, style=MaterialTheme.typography.bodySmall, modifier=Modifier.padding(top=8.dp)) }
+    } }, confirmButton={ TextButton(enabled=!mergeWorking && mergeTitle.isNotBlank() && mergeCandidates.size >= 2, onClick={
+        mergeWorking=true; mergeError=null
+        val books=mergeCandidates
+        scp.launch {
+            try {
+                val outcome=withContext(Dispatchers.IO) { EpubMergeSplit.merge(ctx, books, mergeTitle, mergeAuthor) }
+                if (outcome.succeeded) {
+                    showMergeDialog=false; selIds=emptySet(); selMode=false
+                    Toast.makeText(ctx, outcome.message, Toast.LENGTH_LONG).show()
+                } else mergeError=outcome.message
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { mergeError=e.localizedMessage ?: "The books could not be merged." }
+            finally { mergeWorking=false }
+        }
+    }) { Text(if (mergeWorking) "Merging…" else "Merge") } }, dismissButton={ TextButton(enabled=!mergeWorking, onClick={showMergeDialog=false}) { Text("Cancel") } })
 } }
 showBulkMove.let { if (it) {
     AlertDialog(onDismissRequest={ if (!bulkSaving) showBulkMove=false }, title={Text("Change reading status")}, text={ Column {

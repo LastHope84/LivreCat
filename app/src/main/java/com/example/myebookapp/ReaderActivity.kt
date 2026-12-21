@@ -189,6 +189,7 @@ class ReaderActivity : FragmentActivity() {
     private var showChapters by mutableStateOf(false)
     private var showStyles by mutableStateOf(false)
     private var showHealthCheck by mutableStateOf(false)
+    private var showSplitBook by mutableStateOf(false)
     // Off unless the reader asked for it in Settings.
     private var advancedEditing by mutableStateOf(false)
     private var tocEntries by mutableStateOf<List<TocEntry>>(emptyList())
@@ -345,6 +346,10 @@ class ReaderActivity : FragmentActivity() {
                                 interactionTick++
                                 showChapters = true
                             }) else null,
+                            onSplitBook = if (bookEntity?.format == "EPUB" && advancedEditing) ({
+                                interactionTick++
+                                showSplitBook = true
+                            }) else null,
                             onOpenStyles = if (bookEntity?.format == "EPUB" && advancedEditing) ({
                                 interactionTick++
                                 showStyles = true
@@ -436,6 +441,22 @@ class ReaderActivity : FragmentActivity() {
                                 movement
                             },
                             onReopen = { reopenAfterEdit() }
+                        )
+                    }
+
+                    val splitBook = bookEntity
+                    if (showSplitBook && splitBook != null && readerFileUri != null) {
+                        val splitChapters = remember(showSplitBook) {
+                            runCatching { EpubChapters.list(this@ReaderActivity, readerFileUri!!) }.getOrDefault(emptyList())
+                        }
+                        EpubSplitDialog(
+                            chapters = splitChapters,
+                            onDismiss = { showSplitBook = false; interactionTick++ },
+                            onSplit = { starts ->
+                                withContext(Dispatchers.IO) {
+                                    EpubMergeSplit.split(this@ReaderActivity, splitBook, starts)
+                                }
+                            }
                         )
                     }
 

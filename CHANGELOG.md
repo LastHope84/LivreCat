@@ -3,6 +3,14 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.6]
+### Note
+- Last step of Batch B of the Calibreification pass: **Split book** and **Merge into one book**. Batch B is now complete.
+### Added
+- **Split book.** In the reader's Edit file (experimental) menu, Split book lists the book's chapters with checkboxes; tick any chapter after the first to begin a new part there. Each part is saved as a new EPUB in the library with a title like "Book (Part 1 of 2)"; the original stays untouched. Every part keeps all styles, images and the cover so nothing breaks, and its reading order and contents list keep only its chapters. Highlights, bookmarks and the reading position are copied to the part containing their chapter, and parts join the original's custom shelves.
+- **Merge into one book.** In the library, select two or more EPUBs, open Actions and choose Merge into one book. A dialog shows the books in merge order (with ↑/↓ to adjust), and Title and Author fields to confirm. The merged omnibus contains every book under its own folder inside the EPUB so relative links and styles keep working, with one reading order, a grouped table of contents, and the first available cover. The original books stay in the library; highlights and bookmarks are copied over with their locator paths rewritten to the new chapter files, custom shelves are shared, and the most recently read source's position becomes the omnibus's starting progress.
+### Tests
+- New JVM tests build real small EPUBs and verify split spine/contents/resources/identifiers and merged manifest/spine/navigation/cover/locator maps; new source-level wiring tests cover both dialogs and the editor menu; the 371-test suite passes.
 ## [1.37.5]
 ### Fixed
 - **The A–Z bubble only appears while you touch the rail.** In 1.37.4 it stayed on screen beside the rail at all times. Now the current section is simply highlighted in the rail as you scroll, and the letter-and-count bubble appears beside your finger while you tap or drag.

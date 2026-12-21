@@ -33,7 +33,7 @@ highlights with notes, duplicate cleanup, backup/restore.
       language) with a clear report and safe fixes where possible.
 - [x] Find and replace upgrade: regular-expression mode and a preview/count of
       matches before changing the file (plain whole-book replace already exists).
-- [ ] Merge / split: join books into an omnibus or split one EPUB into parts,
+- [x] Merge / split: join books into an omnibus or split one EPUB into parts,
       keeping progress and highlights with the parts.
 
 ### Batch C — Formats and sharing

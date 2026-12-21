@@ -234,13 +234,13 @@ class EditSubmenuTest(unittest.TestCase):
 
     def test_the_group_only_appears_when_there_is_something_in_it(self):
         self.assertIn(
-            'if (onFixText != null || onCheckBook != null || onOpenChapters != null || onOpenStyles != null) {',
+            'if (onFixText != null || onCheckBook != null || onOpenChapters != null || onSplitBook != null || onOpenStyles != null) {',
             OVERLAYS
         )
 
     def test_it_opens_in_place_and_closes_behind_a_choice(self):
         self.assertIn('onClick = { editExpanded = !editExpanded }', OVERLAYS)
-        self.assertEqual(OVERLAYS.count('overflowOpen = false; editExpanded = false;'), 4)
+        self.assertEqual(OVERLAYS.count('overflowOpen = false; editExpanded = false;'), 5)
 
     def test_the_children_are_indented_under_their_parent(self):
         self.assertIn('modifier = Modifier.padding(start = 20.dp)', OVERLAYS)

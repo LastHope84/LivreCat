@@ -207,6 +207,7 @@ fun ReaderMinimalTopBar(
     onFixText: (() -> Unit)? = null,
     onCheckBook: (() -> Unit)? = null,
     onOpenChapters: (() -> Unit)? = null,
+    onSplitBook: (() -> Unit)? = null,
     onOpenStyles: (() -> Unit)? = null,
     onOpenBookmarks: (() -> Unit)? = null,
     ttsState: TtsState = TtsState.IDLE,
@@ -342,7 +343,7 @@ fun ReaderMinimalTopBar(
                         // The three editing tools change the book file itself, so
                         // they live together under one door rather than crowding the
                         // menu with three entries that most readers never open.
-                        if (onFixText != null || onCheckBook != null || onOpenChapters != null || onOpenStyles != null) {
+                        if (onFixText != null || onCheckBook != null || onOpenChapters != null || onSplitBook != null || onOpenStyles != null) {
                             DropdownMenuItem(
                                 text = { Text("Edit file (experimental)…") },
                                 leadingIcon = { Text("✎", style = MaterialTheme.typography.titleMedium) },
@@ -375,6 +376,13 @@ fun ReaderMinimalTopBar(
                                     text = { Text("Chapters…") },
                                     modifier = Modifier.padding(start = 20.dp),
                                     onClick = { overflowOpen = false; editExpanded = false; onOpenChapters() }
+                                )
+                            }
+                            if (onSplitBook != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Split book…") },
+                                    modifier = Modifier.padding(start = 20.dp),
+                                    onClick = { overflowOpen = false; editExpanded = false; onSplitBook() }
                                 )
                             }
                             if (onOpenStyles != null) {

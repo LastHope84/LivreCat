@@ -349,6 +349,7 @@ interface BookDao {
 
     // Quotes belong to a library entry and are removed with it.
     @Insert suspend fun insertQuote(quote: QuoteEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertQuotes(quotes: List<QuoteEntity>)
     @Query("SELECT * FROM quotes WHERE bookId = :bookId ORDER BY createdAt DESC, id DESC") fun observeQuotes(bookId: Long): Flow<List<QuoteEntity>>
     @Query("SELECT COUNT(*) FROM quotes WHERE bookId = :bookId") fun observeQuoteCount(bookId: Long): Flow<Int>
     @Query("DELETE FROM quotes WHERE id = :id") suspend fun deleteQuote(id: Long): Int
@@ -374,7 +375,9 @@ interface BookDao {
 
     // Bookmarks belong to a library entry and are removed with it.
     @Insert suspend fun insertBookmark(bookmark: BookmarkEntity): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertBookmarks(bookmarks: List<BookmarkEntity>)
     @Query("SELECT * FROM bookmarks WHERE bookId = :bookId ORDER BY createdAt DESC, id DESC") fun observeBookmarks(bookId: Long): Flow<List<BookmarkEntity>>
+    @Query("SELECT * FROM bookmarks WHERE bookId = :bookId ORDER BY id") suspend fun getBookmarksForBookOnce(bookId: Long): List<BookmarkEntity>
     @Query("SELECT COUNT(*) FROM bookmarks WHERE bookId = :bookId") fun observeBookmarkCount(bookId: Long): Flow<Int>
     @Query("DELETE FROM bookmarks WHERE id = :id") suspend fun deleteBookmark(id: Long): Int
     @Query("SELECT * FROM bookmarks ORDER BY id") suspend fun getAllBookmarksOnce(): List<BookmarkEntity>
