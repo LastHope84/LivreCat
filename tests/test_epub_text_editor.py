@@ -271,6 +271,27 @@ class EditorContractTest(unittest.TestCase):
     def test_it_is_offered_for_epub_only(self):
         self.assertIn('onFixText = if (bookEntity?.format == "EPUB" && advancedEditing)', READER)
 
+
+    def test_regular_expression_mode_is_optional_and_validated(self):
+        self.assertIn('regex: Boolean = false', EDITOR)
+        self.assertIn('Regex(needle)', EDITOR)
+        self.assertIn('The regular expression is not valid', EDITOR)
+        self.assertIn('regex.replace(text, replaceWith)', EDITOR)
+        self.assertIn('Regular expression', DIALOG)
+
+    def test_a_preview_shows_matches_before_touching_the_book(self):
+        self.assertIn('fun preview(', EDITOR)
+        self.assertIn('data class Preview(', EDITOR)
+        self.assertIn('snippetAround(text', EDITOR)
+        self.assertIn('onPreview = { find, regex ->', READER)
+        self.assertIn('Preview', DIALOG)
+
+    def test_check_book_lives_behind_the_same_edit_door(self):
+        overlays = (SRC / 'ReaderOverlays.kt').read_text()
+        self.assertIn('Check book…', overlays)
+        self.assertIn('onCheckBook = if (bookEntity?.format == "EPUB" && advancedEditing)', READER)
+        self.assertIn('EpubHealthCheckDialog(', READER)
+
     def test_the_stored_text_index_is_dropped_after_an_edit(self):
         self.assertIn('TextIndex.invalidate(this@ReaderActivity, fixBook.id)', READER)
 

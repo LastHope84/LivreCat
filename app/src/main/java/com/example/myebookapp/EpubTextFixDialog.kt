@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -31,47 +33,110 @@ import kotlinx.coroutines.launch
 internal fun EpubTextFixDialog(
     initialFind: String,
     wholeBook: Boolean,
+    onPreview: suspend (find: String, regex: Boolean) -> EpubTextEditor.Preview,
     onDismiss: () -> Unit,
-    onApply: suspend (find: String, replace: String, tidySpaces: Boolean) -> EpubTextEditor.Outcome,
+    onApply: suspend (find: String, replace: String, tidySpaces: Boolean, regex: Boolean) -> EpubTextEditor.Outcome,
     onReopen: (() -> Unit)? = null
 ) {
     var find by remember { mutableStateOf(initialFind) }
     var replace by remember { mutableStateOf("") }
+    var regex by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var tidySpaces by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
     var succeeded by remember { mutableStateOf(false) }
+    var previewing by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<EpubTextEditor.Preview?>(null) }
     val scope = rememberCoroutineScope()
 
     AlertDialog(
         onDismissRequest = { if (!working) onDismiss() },
         title = { Text(if (wholeBook) "Fix text in this book" else "Fix this text") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = find,
-                    onValueChange = { find = it },
-                    label = { Text("Text to correct") },
+                    onValueChange = {
+                        find = it
+                        preview = null
+                        result = null
+                        failed = false
+                    },
+                    label = { Text(if (regex) "Regular expression" else "Text to correct") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = replace,
-                    onValueChange = { replace = it },
+                    onValueChange = {
+                        replace = it
+                        preview = null
+                        result = null
+                        failed = false
+                    },
                     label = { Text("Replace with") },
                     placeholder = { Text("leave empty to delete it") },
                     supportingText = {
                         Text(
-                            if (replace.isEmpty()) "Leaving this empty removes the text."
+                            if (regex) "Groups work too: use \$1 for the first captured group."
+                            else if (replace.isEmpty()) "Leaving this empty removes the text."
                             else "This replaces the text above."
                         )
                     },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = regex,
+                        onCheckedChange = {
+                            regex = it
+                            preview = null
+                            result = null
+                            failed = false
+                        }
+                    )
+                    Text("Regular expression", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(
+                        enabled = !working && !previewing && find.isNotEmpty(),
+                        onClick = {
+                            previewing = true
+                            preview = null
+                            scope.launch {
+                                preview = onPreview(find, regex)
+                                previewing = false
+                            }
+                        }
+                    ) { Text(if (previewing) "Checking…" else "Preview") }
+                }
+                preview?.let { p ->
+                    if (p.message != null) {
+                        Text(
+                            p.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            "${p.matchCount} ${if (p.matchCount == 1) "match" else "matches"} in " +
+                                "${p.files} ${if (p.files == 1) "chapter" else "chapters"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        p.snippets.forEach { snippet ->
+                            Text(
+                                "· $snippet",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
                 if (replace.isEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = tidySpaces, onCheckedChange = { tidySpaces = it })
@@ -133,7 +198,7 @@ internal fun EpubTextFixDialog(
                             working = true
                             result = null
                             scope.launch {
-                                val outcome = onApply(find, replace, replace.isEmpty() && tidySpaces)
+                                val outcome = onApply(find, replace, replace.isEmpty() && tidySpaces, regex)
                                 working = false
                                 failed = outcome.replacements == 0
                                 succeeded = outcome.succeeded

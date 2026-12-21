@@ -205,6 +205,7 @@ fun ReaderMinimalTopBar(
     orientation: ReaderOrientationMode = ReaderOrientationMode.AUTO,
     onOrientation: ((ReaderOrientationMode) -> Unit)? = null,
     onFixText: (() -> Unit)? = null,
+    onCheckBook: (() -> Unit)? = null,
     onOpenChapters: (() -> Unit)? = null,
     onOpenStyles: (() -> Unit)? = null,
     onOpenBookmarks: (() -> Unit)? = null,
@@ -341,7 +342,7 @@ fun ReaderMinimalTopBar(
                         // The three editing tools change the book file itself, so
                         // they live together under one door rather than crowding the
                         // menu with three entries that most readers never open.
-                        if (onFixText != null || onOpenChapters != null || onOpenStyles != null) {
+                        if (onFixText != null || onCheckBook != null || onOpenChapters != null || onOpenStyles != null) {
                             DropdownMenuItem(
                                 text = { Text("Edit file (experimental)…") },
                                 leadingIcon = { Text("✎", style = MaterialTheme.typography.titleMedium) },
@@ -360,6 +361,13 @@ fun ReaderMinimalTopBar(
                                     text = { Text("Fix text in this book…") },
                                     modifier = Modifier.padding(start = 20.dp),
                                     onClick = { overflowOpen = false; editExpanded = false; onFixText() }
+                                )
+                            }
+                            if (onCheckBook != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Check book…") },
+                                    modifier = Modifier.padding(start = 20.dp),
+                                    onClick = { overflowOpen = false; editExpanded = false; onCheckBook() }
                                 )
                             }
                             if (onOpenChapters != null) {

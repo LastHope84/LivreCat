@@ -188,6 +188,7 @@ class ReaderActivity : FragmentActivity() {
     private var readerFileUri: Uri? = null
     private var showChapters by mutableStateOf(false)
     private var showStyles by mutableStateOf(false)
+    private var showHealthCheck by mutableStateOf(false)
     // Off unless the reader asked for it in Settings.
     private var advancedEditing by mutableStateOf(false)
     private var tocEntries by mutableStateOf<List<TocEntry>>(emptyList())
@@ -355,6 +356,10 @@ class ReaderActivity : FragmentActivity() {
                                 textFixHref = null
                                 showTextFix = true
                             }) else null,
+                            onCheckBook = if (bookEntity?.format == "EPUB" && advancedEditing) ({
+                                interactionTick++
+                                showHealthCheck = true
+                            }) else null,
                             onOpenBookmarks = if (bookEntity != null) ({ interactionTick++; showBookmarks = true }) else null,
                             ttsState = ttsState,
                             onToggleTts = { toggleTts() }
@@ -439,11 +444,24 @@ class ReaderActivity : FragmentActivity() {
                         EpubTextFixDialog(
                             initialFind = textFixFind,
                             wholeBook = textFixWholeBook,
+                            onPreview = { find, regex ->
+                                withContext(Dispatchers.IO) {
+                                    EpubTextEditor.preview(
+                                        context = this@ReaderActivity,
+                                        uri = readerFileUri!!,
+                                        find = find,
+                                        scope = if (textFixWholeBook) EpubTextEditor.Scope.BOOK
+                                        else EpubTextEditor.Scope.CHAPTER,
+                                        chapterHref = textFixHref,
+                                        regex = regex
+                                    )
+                                }
+                            },
                             onDismiss = {
                                 showTextFix = false
                                 interactionTick++
                             },
-                            onApply = { find, replace, tidySpaces ->
+                            onApply = { find, replace, tidySpaces, regex ->
                                 val outcome = withContext(Dispatchers.IO) {
                                     EpubTextEditor.replace(
                                         context = this@ReaderActivity,
@@ -453,7 +471,8 @@ class ReaderActivity : FragmentActivity() {
                                         scope = if (textFixWholeBook) EpubTextEditor.Scope.BOOK
                                         else EpubTextEditor.Scope.CHAPTER,
                                         chapterHref = textFixHref,
-                                        tidySpaces = tidySpaces
+                                        tidySpaces = tidySpaces,
+                                        regex = regex
                                     )
                                 }
                                 if (outcome.succeeded) {
@@ -463,6 +482,17 @@ class ReaderActivity : FragmentActivity() {
                                     }
                                 }
                                 outcome
+                            },
+                            onReopen = { reopenAfterEdit() }
+                        )
+                    }
+
+                    if (showHealthCheck && readerFileUri != null) {
+                        EpubHealthCheckDialog(
+                            uri = readerFileUri!!,
+                            onDismiss = {
+                                showHealthCheck = false
+                                interactionTick++
                             },
                             onReopen = { reopenAfterEdit() }
                         )

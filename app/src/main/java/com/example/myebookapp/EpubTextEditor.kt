@@ -41,6 +41,14 @@ object EpubTextEditor {
         val succeeded: Boolean get() = replacements > 0 && write is EpubWriteResult.WrittenToFile
     }
 
+    /** A dry-run of a replacement: how many matches, where, and a taste of them. */
+    data class Preview(
+        val matchCount: Int = 0,
+        val files: Int = 0,
+        val snippets: List<String> = emptyList(),
+        val message: String? = null
+    )
+
     /** XHTML entities a strict XML parser refuses. Decoded before the fallback parse. */
     private val namedEntities = mapOf(
         "nbsp" to " ", "mdash" to "—", "ndash" to "–", "hellip" to "…",
@@ -59,11 +67,19 @@ object EpubTextEditor {
         replaceWith: String,
         scope: Scope,
         chapterHref: String? = null,
-        tidySpaces: Boolean = false
+        tidySpaces: Boolean = false,
+        regex: Boolean = false
     ): Outcome {
         val needle = find
         if (needle.isEmpty()) return Outcome(message = "Nothing to look for.")
         if (needle == replaceWith) return Outcome(message = "The two texts are the same.")
+        val pattern = if (regex) {
+            runCatching { Regex(needle) }.getOrElse {
+                return Outcome(message = "The regular expression is not valid: ${it.localizedMessage ?: "syntax error"}.")
+            }
+        } else {
+            null
+        }
 
         val work = File(context.cacheDir, "epub_text_${System.currentTimeMillis()}").apply { mkdirs() }
         return try {
@@ -82,7 +98,9 @@ object EpubTextEditor {
                 for (name in targets) {
                     val entry = zip.getEntry(name) ?: continue
                     val original = zip.getInputStream(entry).readBytes()
-                    val (rewritten, count) = replaceInDocument(original, needle, replaceWith, tidySpaces)
+                    val (rewritten, count) = replaceInDocument(
+                        original, needle, replaceWith, tidySpaces, pattern
+                    )
                     if (count > 0) {
                         replacements += count
                         changed[name] = rewritten
@@ -112,6 +130,88 @@ object EpubTextEditor {
         }
     }
 
+    /** Counts matches and shows a few snippets without writing anything to the book. */
+    fun preview(
+        context: Context,
+        uri: Uri,
+        find: String,
+        scope: Scope,
+        chapterHref: String? = null,
+        regex: Boolean = false
+    ): Preview {
+        if (find.isEmpty()) return Preview(message = "Nothing to look for.")
+        val pattern = if (regex) {
+            runCatching { Regex(find) }.getOrElse {
+                return Preview(message = "The regular expression is not valid: ${it.localizedMessage ?: "syntax error"}.")
+            }
+        } else {
+            null
+        }
+        val work = File(context.cacheDir, "epub_preview_${System.currentTimeMillis()}").apply { mkdirs() }
+        return try {
+            val source = File(work, "src.epub")
+            context.contentResolver.openInputStream(uri)?.use { input -> source.outputStream().use { input.copyTo(it) } }
+                ?: return Preview(message = "This book could not be read.")
+            var matches = 0
+            var files = 0
+            val snippets = ArrayList<String>()
+            ZipFile(source).use { zip ->
+                val opfPath = opfPath(zip) ?: return Preview(message = "This book is not a readable EPUB.")
+                val targets = when (scope) {
+                    Scope.BOOK -> manifestDocuments(zip, opfPath)
+                    Scope.CHAPTER -> listOfNotNull(chapterKey(zip, opfPath, chapterHref))
+                }
+                for (name in targets) {
+                    val entry = zip.getEntry(name) ?: continue
+                    val doc = parse(zip.getInputStream(entry).readBytes()) ?: continue
+                    val nodes = mutableListOf<Node>()
+                    collectTextNodes(doc, nodes)
+                    var inFile = 0
+                    for (node in nodes) {
+                        val text = node.nodeValue ?: continue
+                        if (pattern == null) {
+                            if (!text.contains(find)) continue
+                            inFile += text.split(find).size - 1
+                            if (snippets.size < 3) snippets += snippetAround(text, text.indexOf(find), find.length)
+                        } else {
+                            val found = pattern.findAll(text).toList()
+                            if (found.isEmpty()) continue
+                            inFile += found.size
+                            if (snippets.size < 3) {
+                                val first = found.first()
+                                snippets += snippetAround(text, first.range.first, first.range.last - first.range.first + 1)
+                            }
+                        }
+                    }
+                    if (inFile > 0) {
+                        matches += inFile
+                        files++
+                    }
+                }
+            }
+            if (matches == 0) {
+                Preview(
+                    message = if (scope == Scope.CHAPTER)
+                        "No matches in this chapter. Text split by a style change or a line break will not match."
+                    else "No matches anywhere in this book."
+                )
+            } else {
+                Preview(matchCount = matches, files = files, snippets = snippets)
+            }
+        } catch (e: Exception) {
+            Preview(message = e.localizedMessage ?: "The preview could not be built.")
+        } finally {
+            work.deleteRecursively()
+        }
+    }
+
+    private fun snippetAround(text: String, start: Int, length: Int): String {
+        val from = (start - 30).coerceAtLeast(0)
+        val to = (start + length + 30).coerceAtMost(text.length)
+        val body = text.substring(from, to).replace(Regex("\\s+"), " ").trim()
+        return (if (from > 0) "…" else "") + body + (if (to < text.length) "…" else "")
+    }
+
     private fun summary(replacements: Int, files: Int, write: EpubWriteResult, removed: Boolean): String = when (write) {
         is EpubWriteResult.WrittenToFile -> {
             val verb = if (removed) "Removed" else "Corrected"
@@ -127,7 +227,8 @@ object EpubTextEditor {
         bytes: ByteArray,
         find: String,
         replaceWith: String,
-        tidySpaces: Boolean = false
+        tidySpaces: Boolean = false,
+        regex: Regex? = null
     ): Pair<ByteArray, Int> {
         val doc = parse(bytes) ?: return bytes to 0
         var count = 0
@@ -135,9 +236,17 @@ object EpubTextEditor {
         collectTextNodes(doc, nodes)
         for (node in nodes) {
             val text = node.nodeValue ?: continue
-            if (!text.contains(find)) continue
-            count += text.split(find).size - 1
-            var updated = text.replace(find, replaceWith)
+            var updated: String
+            if (regex == null) {
+                if (!text.contains(find)) continue
+                count += text.split(find).size - 1
+                updated = text.replace(find, replaceWith)
+            } else {
+                val matches = regex.findAll(text).count()
+                if (matches == 0) continue
+                count += matches
+                updated = regex.replace(text, replaceWith)
+            }
             if (tidySpaces) {
                 // Deleting a word leaves the two spaces that used to sit either
                 // side of it. Only plain spaces are run together; line breaks,

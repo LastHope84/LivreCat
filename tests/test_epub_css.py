@@ -230,14 +230,17 @@ class TapToShowControlsTest(unittest.TestCase):
 
 
 class EditSubmenuTest(unittest.TestCase):
-    """The three tools that rewrite the book live under one door."""
+    """The tools that inspect or rewrite the book live under one door."""
 
     def test_the_group_only_appears_when_there_is_something_in_it(self):
-        self.assertIn('if (onFixText != null || onOpenChapters != null || onOpenStyles != null) {', OVERLAYS)
+        self.assertIn(
+            'if (onFixText != null || onCheckBook != null || onOpenChapters != null || onOpenStyles != null) {',
+            OVERLAYS
+        )
 
     def test_it_opens_in_place_and_closes_behind_a_choice(self):
         self.assertIn('onClick = { editExpanded = !editExpanded }', OVERLAYS)
-        self.assertEqual(OVERLAYS.count('overflowOpen = false; editExpanded = false;'), 3)
+        self.assertEqual(OVERLAYS.count('overflowOpen = false; editExpanded = false;'), 4)
 
     def test_the_children_are_indented_under_their_parent(self):
         self.assertIn('modifier = Modifier.padding(start = 20.dp)', OVERLAYS)

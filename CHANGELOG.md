@@ -3,6 +3,14 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.0]
+### Note
+- First step of the Calibreification pass: **Check book** and **regular-expression find & replace with preview**. Both live in the reader's experimental Book editor menu, next to Fix text, Chapters and Stylesheets.
+### Added
+- **Check book.** Under Edit file (experimental) → Check book, the open EPUB is inspected without changing it: missing manifest files, reading-order entries that point at nothing, broken internal links, files not listed in the manifest, missing title, author, language, identifier or cover, and a missing mimetype or package file. The report counts errors and warnings, lists details, and offers one safe automatic repair: **Fix dead spine links**, which removes reading-order entries whose manifest item does not exist (and says so clearly if the book is read-only). A successful fix offers to reopen the book.
+- **Regular expressions and preview in Fix text.** The Fix text dialog now has a Regular expression checkbox (Java-style patterns, `$1` for captured groups in the replacement) and a Preview button that counts matches per chapter and shows up to three short snippets before anything is written. Plain-text behaviour is unchanged.
+### Tests
+- New source-level tests for the health check contract (read-only scan, ordered report, dead-spine-only repair, reader wiring) and for regex/preview wiring; existing 351-test suite passes.
 ## [1.36.9]
 ### Note
 - This is the stable release. It carries the reader-theme and e-ink work from the 1.36.7 and 1.36.8 tests, and fixes three problems found while reviewing the experimental code before promoting it: a scope that could cancel the reader's own lifecycle, bars that did not sit on the reader's own tones, and the accent colour surviving on an E-Ink page.
