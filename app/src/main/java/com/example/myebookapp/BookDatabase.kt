@@ -55,6 +55,15 @@ data class CustomShelfBook(val shelfId: Long, val bookId: Long)
 data class CustomShelfWithCount(val id: Long, val name: String, val bookCount: Int)
 data class InitialCount(val initial: String, val bookCount: Int)
 data class NameCount(val name: String, val bookCount: Int)
+data class BookmarkWithBook(
+    val bookmarkId: Long,
+    val bookId: Long,
+    val bookTitle: String,
+    val locatorJson: String?,
+    val pageIndex: Int?,
+    val label: String?,
+    val createdAt: Long
+)
 
 // Both endpoints are real book IDs; deleting either endpoint deletes only this link.
 @Entity(tableName = "conversion_links", foreignKeys = [
@@ -372,12 +381,18 @@ interface BookDao {
     // Tags are a stored string, so exact membership is decided in Kotlin rather
     // than with a LIKE that would match substrings.
     @Query("SELECT * FROM books WHERE tags IS NOT NULL AND TRIM(tags) != '' AND (:showConvertedOriginals OR NOT EXISTS (SELECT 1 FROM conversion_links cl WHERE cl.sourceBookId = books.id)) ORDER BY title COLLATE NOCASE, id") suspend fun booksWithTags(showConvertedOriginals: Boolean = false): List<BookEntity>
+    @Query("SELECT author AS name, COUNT(*) AS bookCount FROM books WHERE author IS NOT NULL AND TRIM(author) != '' AND LOWER(TRIM(author)) != 'unknown' AND (:showConvertedOriginals OR NOT EXISTS (SELECT 1 FROM conversion_links cl WHERE cl.sourceBookId = books.id)) GROUP BY author ORDER BY author COLLATE NOCASE, author") suspend fun authorCounts(showConvertedOriginals: Boolean = false): List<NameCount>
+    @Query("SELECT * FROM books WHERE author = :author AND (:showConvertedOriginals OR NOT EXISTS (SELECT 1 FROM conversion_links cl WHERE cl.sourceBookId = books.id)) ORDER BY CASE WHEN series IS NULL OR TRIM(series) = '' THEN 1 ELSE 0 END, series COLLATE NOCASE, CASE WHEN seriesIndex IS NULL THEN 1 ELSE 0 END, seriesIndex ASC, title COLLATE NOCASE, id") suspend fun booksByAuthor(author: String, showConvertedOriginals: Boolean = false): List<BookEntity>
+
+    // A smart shelf is a saved combination of filters, paged like any other shelf.
+    @Query("SELECT * FROM books WHERE (:status IS NULL OR books.readingStatus = :status) AND (:format IS NULL OR books.format = :format) AND (:series IS NULL OR (books.series IS NOT NULL AND books.series = :series COLLATE NOCASE)) AND (:tag IS NULL OR LOWER(COALESCE(books.tags, '')) LIKE '%' || LOWER(:tag) || '%') AND (:q = '' OR books.title LIKE '%' || :q || '%' OR books.author LIKE '%' || :q || '%') AND (:showConvertedOriginals OR NOT EXISTS (SELECT 1 FROM conversion_links cl WHERE cl.sourceBookId = books.id)) ORDER BY CASE WHEN :sort = 'author' AND :reverse = 0 THEN books.author END COLLATE NOCASE ASC, CASE WHEN :sort = 'author' AND :reverse = 1 THEN books.author END COLLATE NOCASE DESC, CASE WHEN :sort = 'title' AND :reverse = 0 THEN books.title END COLLATE NOCASE ASC, CASE WHEN :sort = 'title' AND :reverse = 1 THEN books.title END COLLATE NOCASE DESC, CASE WHEN :sort = 'recent' AND :reverse = 0 THEN books.lastOpenedAt END DESC, CASE WHEN :sort = 'recent' AND :reverse = 1 THEN books.lastOpenedAt END ASC, books.title COLLATE NOCASE ASC, books.id ASC") fun smartPaged(status: String?, format: String?, series: String?, tag: String?, q: String, showConvertedOriginals: Boolean = false, sort: String = "title", reverse: Boolean = false): PagingSource<Int, BookEntity>
 
     // Bookmarks belong to a library entry and are removed with it.
     @Insert suspend fun insertBookmark(bookmark: BookmarkEntity): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertBookmarks(bookmarks: List<BookmarkEntity>)
     @Query("SELECT * FROM bookmarks WHERE bookId = :bookId ORDER BY createdAt DESC, id DESC") fun observeBookmarks(bookId: Long): Flow<List<BookmarkEntity>>
     @Query("SELECT * FROM bookmarks WHERE bookId = :bookId ORDER BY id") suspend fun getBookmarksForBookOnce(bookId: Long): List<BookmarkEntity>
+    @Query("SELECT b.id AS bookmarkId, b.bookId AS bookId, books.title AS bookTitle, b.locatorJson AS locatorJson, b.pageIndex AS pageIndex, b.label AS label, b.createdAt AS createdAt FROM bookmarks b JOIN books ON books.id = b.bookId ORDER BY b.createdAt DESC, b.id DESC") fun observeAllBookmarks(): Flow<List<BookmarkWithBook>>
     @Query("SELECT COUNT(*) FROM bookmarks WHERE bookId = :bookId") fun observeBookmarkCount(bookId: Long): Flow<Int>
     @Query("DELETE FROM bookmarks WHERE id = :id") suspend fun deleteBookmark(id: Long): Int
     @Query("SELECT * FROM bookmarks ORDER BY id") suspend fun getAllBookmarksOnce(): List<BookmarkEntity>

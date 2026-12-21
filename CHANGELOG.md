@@ -3,6 +3,17 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.8]
+### Note
+- Batch A of the Calibreification pass is complete: library curation tools. Batch B shipped in 1.37.6; Batch C (formats and sharing) is next.
+### Added
+- **Author pages.** Browse by author joins series, tags and publishers in the sort menu: pick an author to see their books grouped by series in series order with the series number beside each title. In the Series page, books without a series number now say "no series number" instead of hiding the gap.
+- **Smart shelves.** A new Smart shelves section in the library menu saves a filter (reading status, format, exact series, tag and words in title or author) as a shelf shown with its summary, without moving any book. Tap one to show matching books, sorted like any shelf, or Delete to remove it; a saved filter can be combined with the library search field.
+- **All bookmarks.** The library menu now opens every bookmark across all books in one sheet, showing the book, chapter label and date, with Open (jumps straight to the bookmark) and Delete.
+- **Bulk metadata editing.** Select several books, open Actions and choose Edit metadata for N books. Tick the fields to change (title, author, series, series number, tags, language); unticked fields keep each book's own value, and blanks clear optional fields.
+- **Write metadata into EPUB files (polish books).** With two or more EPUBs selected, Actions can write the library's title, author, series, tags, language, date, publisher and cover into the selected files themselves. Read-only files are reported and left unchanged. Tags are now also written as dc:subject entries when a single book is edited.
+### Tests
+- New JVM tests for bulk metadata edits and source-level wiring tests for author pages, smart shelves, global bookmarks and bulk metadata/embed; the 381-test suite passes.
 ## [1.37.7]
 ### Changed
 - **The book editor is out of the experimental woods.** The reader's ⋮ menu now simply says "Edit file…" instead of "Edit file (experimental)…", and the Fix text dialog no longer opens with an "Experimental." warning — only the practical reminder that words change while styles, images and chapters stay put.

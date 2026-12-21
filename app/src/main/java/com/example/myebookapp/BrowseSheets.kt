@@ -99,7 +99,8 @@ fun BrowseBooksSheet(
     title: String,
     books: List<BookEntity>,
     onOpen: (BookEntity) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    seriesMode: Boolean = false
 ) {
     val sheetS = rememberModalBottomSheetState(true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetS) {
@@ -130,7 +131,10 @@ fun BrowseBooksSheet(
                         Text(
                             listOfNotNull(
                                 book.author.takeIf { it.isNotBlank() },
-                                book.seriesIndex?.let { index -> "#${formatSeriesIndex(index)}" }
+                                when {
+                                    seriesMode -> book.seriesIndex?.let { index -> "#${formatSeriesIndex(index)}" } ?: "no series number"
+                                    else -> book.seriesIndex?.let { index -> "#${formatSeriesIndex(index)}" }
+                                }
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,

@@ -15,17 +15,17 @@ remove/reorder, cover/metadata written into the EPUB, per-book bookmarks,
 highlights with notes, duplicate cleanup, backup/restore.
 
 ### Batch A — Library curation
-- [ ] Bulk metadata: edit title/author/series/series index/tags/language for
+- [x] Bulk metadata: edit title/author/series/series index/tags/language for
       several books at once, with "leave unchanged" fields.
-- [ ] Bulk embed metadata into EPUBs ("polish books") — write current library
+- [x] Bulk embed metadata into EPUBs ("polish books") — write current library
       title, author, series, cover and tags into the selected files.
-- [ ] Saved filters / smart shelves (e.g. Unread · EPUB · series: X), shown
+- [x] Saved filters / smart shelves (e.g. Unread · EPUB · series: X), shown
       beside custom shelves.
-- [ ] Author pages: browsable list of authors with their books, alongside
+- [x] Author pages: browsable list of authors with their books, alongside
       series/tags/publishers.
-- [ ] Series order everywhere: series lists sorted by series index and missing
+- [x] Series order everywhere: series lists sorted by series index and missing
       index numbers visible.
-- [ ] Global bookmarks manager across books (list, jump, remove).
+- [x] Global bookmarks manager across books (list, jump, remove).
 
 ### Batch B — Book repair and polish
 - [x] Check book: EPUB health check (missing manifest resources, spine

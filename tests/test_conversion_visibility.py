@@ -48,7 +48,10 @@ class VisibilityTests(unittest.TestCase):
     def run_query(self, name, show=False, **kwargs):
         args = dict(showConvertedOriginals=int(show), q='shared*', status='READING',
                     shelfId=1, sort='title', reverse=0, byAuthor=0,
-                    series='shared series', publisher='publisher')
+                    series='shared series', publisher='publisher',
+                    format=None, tag=None, author='author')
+        if name == 'smartPaged':
+            args['q'] = 'shared'
         args.update(kwargs)
         sql = QUERIES[name]
         # Room expands list parameters before SQLite sees them; do the same here.
@@ -81,9 +84,9 @@ class VisibilityTests(unittest.TestCase):
                               'unshelvedPaged', 'searchUnshelvedPaged', 'getUnshelvedIds',
                               'searchUnshelvedIds'):
                     self.assertEqual([], hidden); self.assertEqual([], shown)
-                elif name in ('seriesCounts', 'publisherCounts'):
+                elif name in ('seriesCounts', 'publisherCounts', 'authorCounts'):
                     # Grouped rows: the name column comes first, so compare the counts.
-                    expected = 'shared series' if name == 'seriesCounts' else 'publisher'
+                    expected = {'seriesCounts': 'shared series', 'publisherCounts': 'publisher', 'authorCounts': 'author'}[name]
                     self.assertEqual((expected, 2), (hidden[0][0], hidden[0][1]))
                     self.assertEqual((expected, 3), (shown[0][0], shown[0][1]))
                 elif name in ('booksInSeries', 'booksByPublisher', 'booksWithTags'):

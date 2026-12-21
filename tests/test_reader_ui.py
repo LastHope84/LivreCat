@@ -172,7 +172,7 @@ class SortMenuTest(unittest.TestCase):
 
     def test_browsing_lives_in_the_same_menu(self):
         self.assertIn('Text("Browse by ${label.lowercase()}")', MAIN)
-        self.assertIn('listOf("Series", "Tags", "Publishers").forEach', MAIN)
+        self.assertIn('listOf("Author", "Series", "Tags", "Publishers").forEach', MAIN)
 
     def test_the_top_level_entries_share_one_left_edge(self):
         # Settings and the guide are the same rank as the section titles, so they

@@ -58,6 +58,17 @@ object EpubMetadataEditor {
             val si = doc.createElement("meta"); si.setAttribute("name", "calibre:series_index"); si.setAttribute("content", (ed.seriesIndex ?: 1.0).toString()); meta.appendChild(si)
         }
 
+        // Tags travel as dc:subject entries, like Calibre and the exporter write them.
+        val subjects = meta.getElementsByTagNameNS("*", "subject")
+        for (i in subjects.length - 1 downTo 0) meta.removeChild(subjects.item(i))
+        if (ed.tags != null) {
+            ed.tags.split(';', ',').map { it.trim() }.filter { it.isNotBlank() }.distinct().forEach { tag ->
+                val e = doc.createElementNS("http://purl.org/dc/elements/1.1/", "dc:subject")
+                e.textContent = tag
+                meta.appendChild(e)
+            }
+        }
+
         val (cover, skip) = applyCover(doc, ed)
 
         val out = ByteArrayOutputStream(); TransformerFactory.newInstance().newTransformer().transform(DOMSource(doc), StreamResult(out))

@@ -231,6 +231,15 @@ var mergeTitle by remember { mutableStateOf("") }
 var mergeAuthor by remember { mutableStateOf("") }
 var mergeWorking by remember { mutableStateOf(false) }
 var mergeError by remember { mutableStateOf<String?>(null) }
+var showBulkMetadata by remember { mutableStateOf(false) }
+var showBulkEmbed by remember { mutableStateOf(false) }
+var bulkEmbedWorking by remember { mutableStateOf(false) }
+var showAllBookmarks by remember { mutableStateOf(false) }
+var smartShelves by remember { mutableStateOf(SmartShelves.load(ctx)) }
+var activeSmartId by remember { mutableStateOf<String?>(null) }
+var showSmartDialog by remember { mutableStateOf(false) }
+var smartToDelete by remember { mutableStateOf<SmartShelf?>(null) }
+var smartExpanded by rememberSaveable { mutableStateOf(true) }
 var showBulkShareConfirm by remember { mutableStateOf(false) }
 var bulkRemoveConfirm by remember { mutableStateOf(false) }
 var removingSelected by remember { mutableStateOf(false) }
@@ -258,6 +267,8 @@ fun cancelSelectAll() {
 }
 val customShelves by dao.observeCustomShelves().collectAsState(initial = emptyList())
 val customShelvesWithCounts by remember(showConvertedOriginals) { dao.observeCustomShelvesWithCounts(showConvertedOriginals) }.collectAsState(initial = emptyList())
+val allBookmarks by dao.observeAllBookmarks().collectAsState(initial = emptyList())
+val activeSmart = smartShelves.firstOrNull { it.id == activeSmartId }
 var selectedCustomId by remember { mutableStateOf<Long?>(null) }
 var showCleanDuplicates by remember { mutableStateOf(false) }
 var cleaningDuplicates by remember { mutableStateOf(false) }
@@ -698,16 +709,22 @@ if (showGuide) {
     )
     return
 }
-BackHandler(drw.isOpen || selMode || selectedCustomId != null || tab != LibraryTab.ALL) {
+BackHandler(drw.isOpen || selMode || selectedCustomId != null || activeSmartId != null || tab != LibraryTab.ALL) {
     if (!bulkSaving) when {
         drw.isOpen -> scp.launch { drw.close() }
         selMode -> { cancelSelectAll(); selIds = emptySet(); selMode = false }
+        activeSmartId != null -> { cancelSelectAll(); activeSmartId = null; selectedCustomId = null; tab = LibraryTab.ALL; selIds = emptySet(); selMode = false }
         else -> { cancelSelectAll(); selectedCustomId = null; tab = LibraryTab.ALL; selIds = emptySet(); selMode = false }
     }
 }
 
 val customId = selectedCustomId
-val paged = remember(dbQry, tab, customId, showConvertedOriginals, sortMode, sortReversed, scp) { Pager(PagingConfig(pageSize = 60, prefetchDistance = 180, enablePlaceholders = true, maxSize = 600, jumpThreshold = 60)) {
+val paged = remember(activeSmart, dbQry, tab, customId, showConvertedOriginals, sortMode, sortReversed, scp) {
+val config = PagingConfig(pageSize = 60, prefetchDistance = 180, enablePlaceholders = true, maxSize = 600, jumpThreshold = 60)
+val pager = if (activeSmart != null) {
+    val smartQuery = listOfNotNull(activeSmart.query?.takeIf { it.isNotBlank() }, dbQry.takeIf { it.isNotBlank() }).joinToString(" ")
+    Pager(config) { dao.smartPaged(activeSmart.status, activeSmart.format, activeSmart.series, activeSmart.tag, smartQuery, showConvertedOriginals, sortMode, sortReversed) }
+} else Pager(config) {
 val f = toFtsQuery(dbQry)
 if (customId != null) {
 if (f == null) dao.customShelfPaged(customId, showConvertedOriginals, sortMode, sortReversed) else dao.searchCustomShelfPaged(customId, f, showConvertedOriginals, sortMode, sortReversed)
@@ -724,7 +741,9 @@ LibraryTab.COMICS -> { val formats = listOf("CBZ", "CBR"); if (f == null) dao.fo
 LibraryTab.PDFS -> { val formats = listOf("PDF"); if (f == null) dao.formatPaged(formats, showConvertedOriginals, sortMode, sortReversed) else dao.searchFormatPaged(f, formats, showConvertedOriginals, sortMode, sortReversed) }
 LibraryTab.UNFILED -> if (f == null) dao.unshelvedPaged(showConvertedOriginals, sortMode, sortReversed) else dao.searchUnshelvedPaged(f, showConvertedOriginals, sortMode, sortReversed)
 }
-}.flow.cachedIn(scp) }.collectAsLazyPagingItems()
+}
+pager.flow.cachedIn(scp)
+}.collectAsLazyPagingItems()
 
 // Startup timing, recorded in Settings → Activity log.
 var startupLogged by remember { mutableStateOf(false) }
@@ -744,7 +763,7 @@ fun tabCount(t: LibraryTab): Int = when (t) {
     LibraryTab.PDFS -> pdfCount; LibraryTab.UNFILED -> unshelvedCount
 }
 fun selectTab(t: LibraryTab) {
-    cancelSelectAll(); selectedCustomId = null; tab = t
+    cancelSelectAll(); selectedCustomId = null; activeSmartId = null; tab = t
     selIds = emptySet(); selMode = false
     scp.launch { drw.close() }
 }
@@ -754,11 +773,11 @@ val gridState = rememberLazyGridState()
 var alphabetIndex by remember { mutableStateOf<AlphabetIndex?>(null) }
 var indexRevision by remember { mutableIntStateOf(0) }
 var pendingJump by remember { mutableStateOf<Int?>(null) }
-val railContext = !selMode && dbQry.isBlank() && sortMode in setOf("title", "author") && (selectedCustomId != null || tab != LibraryTab.RECENT)
+val railContext = activeSmartId == null && !selMode && dbQry.isBlank() && sortMode in setOf("title", "author") && (selectedCustomId != null || tab != LibraryTab.RECENT)
 val showRail = railContext && (alphabetIndex?.total ?: 0) >= 100 && paged.itemCount > 0 && paged.loadState.refresh !is LoadState.Error
 // Keep the rail's margin while selecting so the grid does not re-lay-out on
 // every selection toggle, which made hiding and showing the rail feel slow.
-val railSpace = showRail || (selMode && (alphabetIndex?.total ?: 0) >= 100 && dbQry.isBlank() &&
+val railSpace = showRail || (activeSmartId == null && selMode && (alphabetIndex?.total ?: 0) >= 100 && dbQry.isBlank() &&
     sortMode in setOf("title", "author") && (selectedCustomId != null || tab != LibraryTab.RECENT))
 
 LaunchedEffect(paged, railContext) {
@@ -775,7 +794,7 @@ LaunchedEffect(railContext, tab, selectedCustomId, sortMode, showConvertedOrigin
     val counts = withContext(Dispatchers.IO) { initialCountsOnShelf(tab, selectedCustomId, sortMode == "author") }
     alphabetIndex = AlphabetIndex.build(counts)
 }
-LaunchedEffect(tab, selectedCustomId, dbQry, sortMode, sortReversed, showConvertedOriginals) {
+LaunchedEffect(activeSmartId, tab, selectedCustomId, dbQry, sortMode, sortReversed, showConvertedOriginals) {
     pendingJump = null
     listState.requestScrollToItem(0)
     gridState.requestScrollToItem(0)
@@ -821,20 +840,20 @@ if (dbQry.isNotBlank()) {
 }
 Spacer(Modifier.height(12.dp))
 listOf(LibraryTab.ALL, LibraryTab.RECENT, LibraryTab.FAV).forEach { t ->
-    DrawerTabItem(t, tabCount(t), selectedCustomId == null && tab == t) { selectTab(t) }
+    DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t) { selectTab(t) }
 }
 
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
 DrawerSectionHeader("Reading status", statusExpanded) { statusExpanded = !statusExpanded }
 if (statusExpanded) listOf(LibraryTab.READING, LibraryTab.TBR, LibraryTab.DONE).forEach { t ->
-    DrawerTabItem(t, tabCount(t), selectedCustomId == null && tab == t) { selectTab(t) }
+    DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t) { selectTab(t) }
 }
 
 
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
 DrawerSectionHeader("Formats", formatsExpanded) { formatsExpanded = !formatsExpanded }
 if (formatsExpanded) listOf(LibraryTab.EPUB, LibraryTab.PDFS, LibraryTab.COMICS, LibraryTab.CONV).forEach { t ->
-    DrawerTabItem(t, tabCount(t), selectedCustomId == null && tab == t) { selectTab(t) }
+    DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t) { selectTab(t) }
 }
 
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
@@ -843,12 +862,32 @@ if (customExpanded) {
     NavigationDrawerItem(label={Text("+ Create shelf")}, selected=false, onClick={showCreateShelf=true})
     customShelvesWithCounts.forEach { shelf ->
     Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
-        NavigationDrawerItem(label={Text(shelf.name, maxLines=1)}, badge={Text("${shelf.bookCount}")}, selected=selectedCustomId==shelf.id,
-            onClick={cancelSelectAll(); selectedCustomId=shelf.id; selIds=emptySet(); selMode=false; scp.launch{drw.close()}}, modifier=Modifier.weight(1f))
+        NavigationDrawerItem(label={Text(shelf.name, maxLines=1)}, badge={Text("${shelf.bookCount}")}, selected=selectedCustomId==shelf.id && activeSmartId==null,
+            onClick={cancelSelectAll(); selectedCustomId=shelf.id; activeSmartId=null; selIds=emptySet(); selMode=false; scp.launch{drw.close()}}, modifier=Modifier.weight(1f))
         TextButton(onClick={shelfToDelete=CustomShelf(shelf.id, shelf.name)}) { Text("Delete") }
     }
     }
-    DrawerTabItem(LibraryTab.UNFILED, unshelvedCount, selectedCustomId == null && tab == LibraryTab.UNFILED) { selectTab(LibraryTab.UNFILED) }
+    DrawerTabItem(LibraryTab.UNFILED, unshelvedCount, selectedCustomId == null && tab == LibraryTab.UNFILED && activeSmartId == null) { selectTab(LibraryTab.UNFILED) }
+}
+Spacer(Modifier.height(8.dp)); HorizontalDivider()
+DrawerSectionHeader("Smart shelves", smartExpanded) { smartExpanded = !smartExpanded }
+if (smartExpanded) {
+    DrawerAction("+ New smart shelf") { scp.launch { drw.close() }; showSmartDialog = true }
+    smartShelves.forEach { shelf ->
+        Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+            NavigationDrawerItem(
+                label={ Column {
+                    Text(shelf.name, maxLines=1)
+                    Text(shelf.summary(), style=MaterialTheme.typography.labelSmall, maxLines=1)
+                } },
+                selected=activeSmartId==shelf.id,
+                onClick={ cancelSelectAll(); selectedCustomId=null; tab=LibraryTab.ALL; activeSmartId=shelf.id; dbQry=""; selIds=emptySet(); selMode=false; scp.launch{drw.close()} },
+                modifier=Modifier.weight(1f)
+            )
+            TextButton(onClick={ smartToDelete=shelf }) { Text("Delete") }
+        }
+    }
+    DrawerAction("All bookmarks (${allBookmarks.size})") { scp.launch { drw.close() }; showAllBookmarks = true }
 }
 Spacer(Modifier.height(8.dp)); HorizontalDivider(); Spacer(Modifier.height(8.dp))
 DrawerSectionHeader("Add & scan", addExpanded) { addExpanded = !addExpanded }
@@ -874,7 +913,7 @@ Text(
 }
 }
 }) {
-Scaffold(topBar={ TopAppBar(navigationIcon={ IconButton(enabled=!bulkSaving, onClick={ if (selMode) { cancelSelectAll(); selIds=emptySet(); selMode=false } else scp.launch{drw.open()} }) { if (selMode) Text("×", style=MaterialTheme.typography.headlineSmall) else HamburgerIcon() } }, title={ Text(if (selMode) "${selIds.size} selected" else customShelves.firstOrNull { it.id == selectedCustomId }?.name ?: tab.title) }, actions={ if (selMode) {
+Scaffold(topBar={ TopAppBar(navigationIcon={ IconButton(enabled=!bulkSaving, onClick={ if (selMode) { cancelSelectAll(); selIds=emptySet(); selMode=false } else scp.launch{drw.open()} }) { if (selMode) Text("×", style=MaterialTheme.typography.headlineSmall) else HamburgerIcon() } }, title={ Text(if (selMode) "${selIds.size} selected" else (customShelves.firstOrNull { it.id == selectedCustomId }?.name ?: activeSmart?.name ?: tab.title)) }, actions={ if (selMode) {
     IconButton(enabled=!bulkSaving && !selectingAll, onClick={
         val previous = selectAllPrevious
         if (previous != null) {
@@ -961,7 +1000,7 @@ Scaffold(topBar={ TopAppBar(navigationIcon={ IconButton(enabled=!bulkSaving, onC
                 )
             }
             HorizontalDivider()
-            listOf("Series", "Tags", "Publishers").forEach { label ->
+            listOf("Author", "Series", "Tags", "Publishers").forEach { label ->
                 DropdownMenuItem(
                     text = { Text("Browse by ${label.lowercase()}") },
                     trailingIcon = { if (browseMode == label.lowercase()) Text("✓", color = MaterialTheme.colorScheme.primary) },
@@ -1026,6 +1065,7 @@ Column(Modifier.fillMaxWidth().padding(20.dp)) {
 }
 } else if (paged.itemCount == 0) {
 val message = if (dbQry.isNotBlank()) "No books match this search on this shelf."
+    else if (activeSmart != null) "No books match this smart shelf yet. Try loosening its filter."
     else if (selectedCustomId != null) "No books on this shelf yet. Open a book in All Books and choose Custom shelves."
     else if (tab == LibraryTab.FAV) "No favorites yet. Open a book to add it to Favorites."
     else if (tab in listOf(LibraryTab.READING, LibraryTab.TBR, LibraryTab.DONE)) "No books on this shelf yet. Open a book in All Books to choose its shelf."
@@ -1360,6 +1400,7 @@ browseMode?.let { mode ->
         browseBooks = emptyList()
         browseEntries = withContext(Dispatchers.IO) {
             when (mode) {
+                "author" -> dao.authorCounts()
                 "series" -> dao.seriesCounts()
                 "publishers" -> dao.publisherCounts()
                 else -> tagCounts(dao.booksWithTags())
@@ -1370,6 +1411,7 @@ browseMode?.let { mode ->
         val selection = browseSelection ?: return@LaunchedEffect
         browseBooks = withContext(Dispatchers.IO) {
             when (mode) {
+                "author" -> dao.booksByAuthor(selection)
                 "series" -> dao.booksInSeries(selection)
                 "publishers" -> dao.booksByPublisher(selection)
                 else -> booksWithTag(dao.booksWithTags(), selection)
@@ -1380,11 +1422,13 @@ browseMode?.let { mode ->
     if (selection == null) {
         BrowseListSheet(
             title = when (mode) {
+                "author" -> "Authors"
                 "series" -> "Series"
                 "tags" -> "Tags"
                 else -> "Publishers"
             },
             emptyMessage = when (mode) {
+                "author" -> "No named authors in the library yet."
                 "series" -> "No series in the library yet."
                 "tags" -> "No tags in the library yet."
                 else -> "No publishers in the library yet."
@@ -1402,7 +1446,8 @@ browseMode?.let { mode ->
                 browseSelection = null
                 openInReader(ctx, book)
             },
-            onDismiss = { browseSelection = null }
+            onDismiss = { browseSelection = null },
+            seriesMode = mode == "series"
         )
     }
 }
@@ -1553,6 +1598,12 @@ showBulkActions.let { if (it) {
                 finally { bulkSaving=false }
             }
         }, modifier=Modifier.fillMaxWidth()) { Text("Convert MOBI / AZW3 books") }
+        if (selIds.size >= 2) TextButton(enabled=!bulkSaving, onClick={
+            showBulkActions=false; showBulkMetadata=true
+        }, modifier=Modifier.fillMaxWidth()) { Text("Edit metadata for ${selIds.size} books…") }
+        if (selIds.size >= 2 && selectedEpubCount == selIds.size) TextButton(enabled=!bulkEmbedWorking, onClick={
+            showBulkActions=false; showBulkEmbed=true
+        }, modifier=Modifier.fillMaxWidth()) { Text("Write metadata into EPUB files…") }
         if (selIds.size >= 2 && selectedEpubCount == selIds.size) TextButton(enabled=!mergeWorking, onClick={
             showBulkActions=false
             val ids=selIds.toList()
@@ -1607,6 +1658,119 @@ showMergeDialog.let { if (it) {
         }
     }) { Text(if (mergeWorking) "Merging…" else "Merge") } }, dismissButton={ TextButton(enabled=!mergeWorking, onClick={showMergeDialog=false}) { Text("Cancel") } })
 } }
+if (showBulkMetadata) {
+    val metadataIds = selIds.toList()
+    BulkMetadataDialog(
+        bookCount = metadataIds.size,
+        onDismiss = { showBulkMetadata = false },
+        onApply = { changes ->
+            val count = withContext(Dispatchers.IO) {
+                val books = dao.getByIds(metadataIds)
+                check(books.size == metadataIds.size) { "Some selected books are no longer in the library." }
+                var changed = 0
+                for (b in books) {
+                    val nb = changes.apply(b)
+                    if (nb != b) {
+                        val rows = dao.saveEditedMetadata(
+                            b.id, nb.title, nb.author, b.publishingDate, b.publisher, nb.language,
+                            false, null, null, nb.series, nb.seriesIndex, nb.tags
+                        )
+                        if (rows > 0) changed++
+                    }
+                }
+                changed
+            }
+            showBulkMetadata = false; selIds = emptySet(); selMode = false
+            Toast.makeText(ctx, "Updated $count ${if (count == 1) "book" else "books"}.", Toast.LENGTH_SHORT).show()
+        }
+    )
+}
+showBulkEmbed.let { if (it) {
+    AlertDialog(onDismissRequest={ if (!bulkEmbedWorking) showBulkEmbed=false }, title={Text("Write metadata into EPUB files?")},
+        text={Text("The current library title, author, series, tags, language, date, publisher and cover will be written into each selected EPUB file itself. The files are changed in place; read-only files are reported and left unchanged.")},
+        confirmButton={ TextButton(enabled=!bulkEmbedWorking, onClick={
+            bulkEmbedWorking=true
+            val ids = selIds.toList()
+            scp.launch {
+                try {
+                    val (written, readOnly, skipped) = withContext(Dispatchers.IO) {
+                        val books = dao.getByIds(ids)
+                        var written=0; var readOnly=0; var skipped=0
+                        for (b in books) {
+                            if (b.format != "EPUB" || !b.metadataExtracted) { skipped++; continue }
+                            val cover = b.exportCoverPath?.let { File(it) }?.takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
+                                ?: b.coverPath?.let { File(it) }?.takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
+                            val req = EpubEditRequest(b.title, b.author, b.publishingDate, b.publisher, b.language, cover, false, b.series, b.seriesIndex, b.tags)
+                            when (runCatching { EpubMetadataEditor.writeMetadataToEpub(ctx, Uri.parse(b.uriString), req) }.getOrNull()) {
+                                is EpubWriteResult.WrittenToFile -> written++
+                                is EpubWriteResult.ReadOnlyFallback -> readOnly++
+                                else -> skipped++
+                            }
+                        }
+                        Triple(written, readOnly, skipped)
+                    }
+                    showBulkEmbed=false; selIds=emptySet(); selMode=false
+                    val parts = buildList {
+                        if (written > 0) add("wrote $written file${if (written == 1) "" else "s"}")
+                        if (readOnly > 0) add("$readOnly read-only")
+                        if (skipped > 0) add("$skipped skipped")
+                    }
+                    Toast.makeText(ctx, "Metadata embedded: ${parts.joinToString(", ")}.", Toast.LENGTH_LONG).show()
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { Toast.makeText(ctx, "Could not embed metadata: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show() }
+                finally { bulkEmbedWorking=false }
+            }
+        }) { Text(if (bulkEmbedWorking) "Writing…" else "Write") } },
+        dismissButton={ TextButton(enabled=!bulkEmbedWorking, onClick={showBulkEmbed=false}) { Text("Cancel") } })
+} }
+if (showSmartDialog) {
+    SmartShelfDialog(
+        onDismiss = { showSmartDialog = false },
+        onSave = { shelf ->
+            val updated = SmartShelves.add(ctx, shelf)
+            SmartShelves.save(ctx, updated)
+            smartShelves = updated
+            showSmartDialog = false
+            Toast.makeText(ctx, "Smart shelf saved.", Toast.LENGTH_SHORT).show()
+        }
+    )
+}
+smartToDelete?.let { shelf ->
+    AlertDialog(
+        onDismissRequest = { smartToDelete = null },
+        title = { Text("Delete smart shelf?") },
+        text = { Text("\"${shelf.name}\" will be removed. No books are deleted or moved.") },
+        confirmButton = { TextButton(onClick = {
+            val updated = SmartShelves.remove(ctx, shelf.id)
+            SmartShelves.save(ctx, updated)
+            smartShelves = updated
+            if (activeSmartId == shelf.id) activeSmartId = null
+            smartToDelete = null
+        }) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = { smartToDelete = null }) { Text("Cancel") } }
+    )
+}
+if (showAllBookmarks) {
+    AllBookmarksSheet(
+        bookmarks = allBookmarks,
+        onOpen = { mark ->
+            showAllBookmarks = false
+            scp.launch {
+                val book = withContext(Dispatchers.IO) { dao.getByIdOnce(mark.bookId) }
+                if (book == null) Toast.makeText(ctx, "That book is no longer in the library.", Toast.LENGTH_LONG).show()
+                else openInReader(
+                    ctx, book,
+                    bookmark = BookmarkEntity(
+                        id = mark.bookmarkId, bookId = mark.bookId, locatorJson = mark.locatorJson,
+                        pageIndex = mark.pageIndex, label = mark.label, createdAt = mark.createdAt
+                    )
+                )
+            }
+        },
+        onDelete = { mark -> scp.launch(Dispatchers.IO) { dao.deleteBookmark(mark.bookmarkId) } },
+        onDismiss = { showAllBookmarks = false }
+    )
+}
 showBulkMove.let { if (it) {
     AlertDialog(onDismissRequest={ if (!bulkSaving) showBulkMove=false }, title={Text("Change reading status")}, text={ Column {
         Text("Choose a status for the ${selIds.size} selected books. This keeps files, progress and custom-shelf memberships unchanged.", style=MaterialTheme.typography.bodySmall)
