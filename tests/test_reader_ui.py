@@ -34,7 +34,7 @@ class ReaderMenuTest(unittest.TestCase):
     def test_epub_top_bar_moves_secondary_actions_into_a_menu(self):
         self.assertIn('Icons.Filled.MoreVert', OVERLAYS)
         self.assertIn('DropdownMenu(expanded = overflowOpen', OVERLAYS)
-        for entry in ('"Table of contents"', '"Highlights"', '"Edit file (experimental)…"'):
+        for entry in ('"Table of contents"', '"Highlights"', '"Edit file…"'):
             self.assertIn(entry, OVERLAYS)
 
     def test_orientation_is_one_nested_door(self):

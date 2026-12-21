@@ -178,7 +178,7 @@ internal fun EpubTextFixDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Experimental. Only the words change: styles, images and chapters stay as they are. " +
+                    "Only the words change: styles, images and chapters stay as they are. " +
                         "The book is edited in place, so make a backup first if you are unsure.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

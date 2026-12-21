@@ -3,6 +3,11 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.7]
+### Changed
+- **The book editor is out of the experimental woods.** The reader's ⋮ menu now simply says "Edit file…" instead of "Edit file (experimental)…", and the Fix text dialog no longer opens with an "Experimental." warning — only the practical reminder that words change while styles, images and chapters stay put.
+### Tests
+- Updated the menu and dialog wording checks; the 371-test suite passes.
 ## [1.37.6]
 ### Note
 - Last step of Batch B of the Calibreification pass: **Split book** and **Merge into one book**. Batch B is now complete.
