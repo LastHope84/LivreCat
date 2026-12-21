@@ -107,4 +107,4 @@ data class AlphabetIndex(
     }
 }
 
-private data class RailEntry(val letter: Char, val key: Int, val start: Int, val count: Int)
+data class RailEntry(val letter: Char, val key: Int, val start: Int, val count: Int)
