@@ -1,6 +1,53 @@
 # Next up
 
-Agreed with Rhea on 2026-12-01, after 1.23.1 shipped. Nothing here is started.
+Agreed with Rhea on 2026-12-01, after 1.23.1 shipped.
+
+## Calibreification pass — agreed 2026-12-21
+
+Rhea wants the full set of Calibre-style library and repair tools, except the
+external OPDS catalogue (kept below for later, still wanted eventually).
+
+Already in the app (no work needed): multi-select and bulk actions (reading
+status, custom shelves, favourites, share, remove, MOBI/AZW3 conversion),
+per-book metadata editing with online lookup and covers, whole-book plain-text
+find and replace, stylesheet editing and the generic stylesheet, chapter
+remove/reorder, cover/metadata written into the EPUB, per-book bookmarks,
+highlights with notes, duplicate cleanup, backup/restore.
+
+### Batch A — Library curation
+- [ ] Bulk metadata: edit title/author/series/series index/tags/language for
+      several books at once, with "leave unchanged" fields.
+- [ ] Bulk embed metadata into EPUBs ("polish books") — write current library
+      title, author, series, cover and tags into the selected files.
+- [ ] Saved filters / smart shelves (e.g. Unread · EPUB · series: X), shown
+      beside custom shelves.
+- [ ] Author pages: browsable list of authors with their books, alongside
+      series/tags/publishers.
+- [ ] Series order everywhere: series lists sorted by series index and missing
+      index numbers visible.
+- [ ] Global bookmarks manager across books (list, jump, remove).
+
+### Batch B — Book repair and polish
+- [ ] Check book: EPUB health check (missing manifest resources, spine
+      references, broken internal links, orphan files, missing cover/title/
+      language) with a clear report and safe fixes where possible.
+- [ ] Find and replace upgrade: regular-expression mode and a preview/count of
+      matches before changing the file (plain whole-book replace already exists).
+- [ ] Merge / split: join books into an omnibus or split one EPUB into parts,
+      keeping progress and highlights with the parts.
+
+### Batch C — Formats and sharing
+- [ ] TXT, HTML and FB2 → EPUB conversion on import.
+- [ ] Export highlights and notes for a book (or all books) as Markdown/text.
+- [ ] Export/share bookmarks list.
+- [ ] Deferred: OPDS catalogue browser (external library) — kept below, add
+      later once the local experience is complete.
+
+---
+
+## Older notes
+
+Agreed 2026-12-01; the items below were the next list before the Calibreification pass.
 
 ## 1. Highlights drawn in the text
 
