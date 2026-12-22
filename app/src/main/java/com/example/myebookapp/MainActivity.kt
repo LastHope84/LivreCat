@@ -75,22 +75,58 @@ LibraryScreen(m, a, am, { m=it; ThemePrefs.saveMode(c,it) }, { a=it; ThemePrefs.
 override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); handleI(i) }
 
 private fun handleI(i: Intent?) {
-    val uri = when (i?.action) {
-        Intent.ACTION_VIEW -> i.data
-        Intent.ACTION_SEND -> sentFile(i)
-        else -> null
-    } ?: return
+    when (i?.action) {
+        Intent.ACTION_VIEW -> i.data?.let { importAndOpen(listOf(it)) }
+        Intent.ACTION_SEND -> {
+            val files = sentFiles(i)
+            if (files.isNotEmpty()) {
+                importAndOpen(files)
+            } else {
+                val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+                if (text.isNotBlank()) importSharedText(text)
+            }
+        }
+        Intent.ACTION_SEND_MULTIPLE -> {
+            val files = sentFiles(i)
+            if (files.isNotEmpty()) importAndOpen(files)
+        }
+    }
+}
+
+private fun importAndOpen(uris: List<Uri>) {
+    if (uris.isEmpty()) return
     didAutoOpen = true
     lifecycleScope.launch {
         try {
-            val book = withContext(Dispatchers.IO) { ExternalImport.import(applicationContext, uri) }
-            when (book.format) {
-                "EPUB", "CBZ", "CBR", "PDF" -> openInReader(this@MainActivity, book)
-                else -> Toast.makeText(
-                    this@MainActivity,
-                    "${book.title} added to your library.",
-                    Toast.LENGTH_LONG
-                ).show()
+            var first: BookEntity? = null
+            var added = 0
+            val errors = ArrayList<String>()
+            for (uri in uris) {
+                try {
+                    val book = withContext(Dispatchers.IO) { ExternalImport.import(applicationContext, uri) }
+                    if (first == null) first = book
+                    added++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    errors += e.localizedMessage ?: "Could not open the file."
+                }
+            }
+            val book = first
+            if (book != null && uris.size == 1 && errors.isEmpty()) {
+                when (book.format) {
+                    "EPUB", "CBZ", "CBR", "PDF" -> openInReader(this@MainActivity, book)
+                    else -> Toast.makeText(
+                        this@MainActivity,
+                        "${book.title} added to your library.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } else if (added > 0) {
+                val suffix = if (errors.isEmpty()) "" else " ${errors.size} could not be opened."
+                Toast.makeText(this@MainActivity, "Added $added ${if (added == 1) "book" else "books"} to your library.$suffix", Toast.LENGTH_LONG).show()
+            } else if (errors.isNotEmpty()) {
+                Toast.makeText(this@MainActivity, errors.first(), Toast.LENGTH_LONG).show()
             }
         } catch (e: CancellationException) {
             throw e
@@ -104,10 +140,34 @@ private fun handleI(i: Intent?) {
     }
 }
 
+private fun importSharedText(text: String) {
+    didAutoOpen = true
+    lifecycleScope.launch {
+        try {
+            val book = withContext(Dispatchers.IO) { ExternalImport.importSharedText(applicationContext, text) }
+            openInReader(this@MainActivity, book)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Toast.makeText(this@MainActivity, e.localizedMessage ?: "Could not save the shared text.", Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
 @Suppress("DEPRECATION")
-private fun sentFile(i: Intent): Uri? =
-    if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-    else i.getParcelableExtra(Intent.EXTRA_STREAM)
+private fun sentFiles(i: Intent): List<Uri> {
+    val uris = ArrayList<Uri>()
+    if (i.action == Intent.ACTION_SEND_MULTIPLE) {
+        val list = if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        else i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+        if (list != null) uris.addAll(list)
+    } else {
+        val single = if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        else i.getParcelableExtra(Intent.EXTRA_STREAM)
+        if (single != null) uris.add(single)
+    }
+    return uris
+}
 }
 
 @Composable

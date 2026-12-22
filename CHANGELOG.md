@@ -3,6 +3,11 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.10]
+### Added
+- **LivreCat in Android's share sheet and "Open with" menu.** It now registers for TXT, HTML/XHTML and FB2 (including generic `application/octet-stream` and XML types that file managers report for them), so sharing or opening these files from a browser, file manager or other app offers LivreCat; they are converted into EPUB on arrival. Sharing plain text with no file creates a small book from the first line's words as its title. Multiple files shared at once are all added; a single share still opens immediately, as before.
+### Tests
+- New manifest and intent-wiring checks; the 394-test suite passes.
 ## [1.37.9]
 ### Note
 - Batch C of the Calibreification pass is complete: formats and sharing. The deferred OPDS catalogue remains the only roadmap item left for later; with this batch tested, the way is clear for v2.0.0.

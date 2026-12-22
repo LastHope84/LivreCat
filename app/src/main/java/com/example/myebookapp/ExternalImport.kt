@@ -144,6 +144,22 @@ object ExternalImport {
             ?: throw IllegalStateException("Could not add the file to the library.")
     }
 
+    /** Plain text shared from another app becomes a small TXT-imported EPUB. */
+    suspend fun importSharedText(context: Context, text: String): BookEntity = withContext(Dispatchers.IO) {
+        val trimmed = text.trim()
+        require(trimmed.isNotBlank()) { "The shared text is empty." }
+        val firstLine = trimmed.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+        val stem = firstLine.take(40).replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifBlank { "Shared text" }
+        val dir = File(context.cacheDir, "shared_import").apply { mkdirs() }
+        val temp = File(dir, "$stem.txt")
+        temp.writeText(trimmed, Charsets.UTF_8)
+        try {
+            import(context, Uri.fromFile(temp))
+        } finally {
+            runCatching { temp.delete() }
+        }
+    }
+
     private fun basicMeta(name: String) = EpubMetadata(
         fileName = name,
         title = name.substringBeforeLast('.').ifBlank { "Untitled" },
