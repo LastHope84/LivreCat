@@ -40,8 +40,37 @@ highlights with notes, duplicate cleanup, backup/restore.
 - [x] TXT, HTML and FB2 → EPUB conversion on import.
 - [x] Export highlights and notes for a book (or all books) as Markdown/text.
 - [x] Export/share bookmarks list.
-- [ ] Deferred: OPDS catalogue browser (external library) — kept below, add
-      later once the local experience is complete.
+- [x] Deferred: OPDS catalogue browser (external library) — moved to the
+      v3.0.0 plan below.
+
+## Release plan — agreed with Rhea on 2026-12-22
+
+### v2.0.0 — the stable LivreCat milestone
+After the 1.37.x experimental builds of the Calibreification pass are tested on
+the phone, promote them as **v2.0.0 stable**: offline-first library, reader,
+repair, curation, conversion, sharing and imports all complete. No new features
+need to block it — only testing and the usual stable release (tag, update.json,
+README, GitHub latest release, server mirror).
+
+### v3.0.0 — the online frontier (external library / OPDS)
+Starts after v2.0.0 is stable. A catalogue browser for external OPDS libraries:
+
+- Read both **OPDS 1.2 (Atom XML)** and **OPDS 2 (JSON)** feeds, since current
+  catalogues are mixed and Project Gutenberg plans to retire XML OPDS in 2027.
+- Add a catalogue by URL, with optional username/password for private catalogues
+  such as Calibre-Web / calibre-server; credentials stay on the phone.
+- Browse entries with covers (cached, graceful offline fallback), search inside
+  catalogues that support it, and download readable formats into the library
+  through the normal import path (metadata/cover from the entry, then ordinary
+  shelves, progress, highlights and backups).
+- Starter catalogues to know: Project Gutenberg
+  (`https://www.gutenberg.org/ebooks/search.opds/`), Liber Liber (via the EDRLab
+  Catalog Registry, ranked first for Italian), Standard Ebooks (Patrons Circle
+  login for OPDS), ManyBooks, Feedbooks, Unglue.it, Internet Archive (OPDS 2
+  only, public-domain/open-access downloads; borrowable lending books are not
+  plain downloads and stay unsupported), plus smaller language catalogues like
+  textos.info, Wolne Lektury and Chitanka.
+- Skip DRM/borrowable loans and formats the app cannot read.
 
 ---
 
