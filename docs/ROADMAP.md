@@ -50,7 +50,18 @@ After the 1.37.x experimental builds of the Calibreification pass are tested on
 the phone, promote them as **v2.0.0 stable**: offline-first library, reader,
 repair, curation, conversion, sharing and imports all complete. No new features
 need to block it — only testing and the usual stable release (tag, update.json,
-README, GitHub latest release, server mirror).
+README, GitHub latest release, server mirror). Screenshots for the READMEs
+(LivreCat and Nightpage) are gathered from Rhea's clean library after testing.
+
+### v2.1 — small additions agreed 2026-12-22 (after v2.0.0 is stable)
+- **Create a new EPUB.** A blank/pasted-text book editor: choose title, author,
+  language, cover and chapters, write and format text, reorder/remove chapters,
+  style with the existing stylesheet tools, save into the library as a real
+  EPUB — closing the loop from create → edit → repair → merge/split → share.
+- **Wikipedia → EPUB (tiny exporter).** Paste or share a Wikipedia article
+  link, fetch it through the public Wikimedia API, pull lead images, and run it
+  through the HTML→EPUB builder into a readable illustrated book. Small,
+  self-contained, no login.
 
 ### v3.0.0 — the online frontier (external library / OPDS)
 Starts after v2.0.0 is stable. A catalogue browser for external OPDS libraries:
