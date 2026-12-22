@@ -4,9 +4,9 @@ import android.content.Context
 import android.net.Uri
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
 import org.jsoup.nodes.Entities
 import org.jsoup.safety.Safelist
+import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
