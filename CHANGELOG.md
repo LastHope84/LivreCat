@@ -3,6 +3,15 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.9]
+### Note
+- Batch C of the Calibreification pass is complete: formats and sharing. The deferred OPDS catalogue remains the only roadmap item left for later; with this batch tested, the way is clear for v2.0.0.
+### Added
+- **TXT, HTML and FB2 convert to EPUB on import.** Add File and Open from another app now accept TXT/text, HTML/XHTML and FictionBook FB2 files and convert them automatically into proper EPUBs with metadata, chapters, a table of contents and (for FB2) the cover. TXT splits on chapter headings, form feeds or long paragraph chunks; HTML is cleaned to safe XHTML and split on h1/h2 headings; FB2 keeps its metadata, sections, formatting and embedded cover. The converted EPUB opens immediately and a copy is saved in Downloads/MyEbookApp.
+- **Export highlights and notes.** The Highlights sheet has an Export button that builds a Markdown file with the book's highlights, notes, chapter labels and dates, saves a copy in Downloads/MyEbookApp and opens the share sheet. Settings, Library Maintenance, Export Highlights does every book in one document grouped by title.
+- **Export and share bookmarks.** The Bookmarks sheet, the All bookmarks sheet and Settings, Library Maintenance, Export Bookmarks write a Markdown list of bookmarks (book, chapter label and date) and share it the same way.
+### Tests
+- New JVM tests build real EPUBs from TXT, HTML and FB2 samples and check metadata, chapters, escaping, sanitising, cover bytes and XML validity; Markdown export formatting is unit-tested; the 389-test Python suite passes.
 ## [1.37.8]
 ### Note
 - Batch A of the Calibreification pass is complete: library curation tools. Batch B shipped in 1.37.6; Batch C (formats and sharing) is next.

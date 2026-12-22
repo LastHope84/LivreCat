@@ -35,13 +35,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +58,7 @@ fun QuotesBottomSheet(
     onSetColor: (QuoteEntity, String?) -> Unit = { _, _ -> }
 ) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val sheetS = rememberModalBottomSheetState(true)
     var pendingDelete by remember { mutableStateOf<QuoteEntity?>(null) }
     var editingNote by remember { mutableStateOf<QuoteEntity?>(null) }
@@ -64,7 +68,10 @@ fun QuotesBottomSheet(
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
-            Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (quotes.isNotEmpty()) TextButton(onClick = { scope.launch { NotesExport.shareBookHighlights(ctx, book, quotes) } }) { Text("Export") }
+            }
             Text(
                 when (quotes.size) {
                     0 -> "No saved highlights yet"

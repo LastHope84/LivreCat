@@ -3,6 +3,7 @@ package com.example.myebookapp
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -129,6 +130,26 @@ fun AppSettingsBottomSheet(
                                             SectionLabel("Library Maintenance")
                                             OutlinedButton(onClick = onReadingStats, modifier = Modifier.fillMaxWidth()) {
                                                 Text("Reading Statistics")
+                                            }
+                                            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        scope.launch {
+                                                            runCatching { NotesExport.shareAllHighlights(context) }
+                                                                .onFailure { Toast.makeText(context, "Could not export highlights: ${it.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show() }
+                                                        }
+                                                    },
+                                                    modifier = Modifier.weight(1f)
+                                                ) { Text("Export Highlights") }
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        scope.launch {
+                                                            runCatching { NotesExport.shareAllBookmarks(context) }
+                                                                .onFailure { Toast.makeText(context, "Could not export bookmarks: ${it.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show() }
+                                                        }
+                                                    },
+                                                    modifier = Modifier.weight(1f)
+                                                ) { Text("Export Bookmarks") }
                                             }
                                             Spacer(Modifier.height(8.dp))
 

@@ -37,9 +37,9 @@ highlights with notes, duplicate cleanup, backup/restore.
       keeping progress and highlights with the parts.
 
 ### Batch C — Formats and sharing
-- [ ] TXT, HTML and FB2 → EPUB conversion on import.
-- [ ] Export highlights and notes for a book (or all books) as Markdown/text.
-- [ ] Export/share bookmarks list.
+- [x] TXT, HTML and FB2 → EPUB conversion on import.
+- [x] Export highlights and notes for a book (or all books) as Markdown/text.
+- [x] Export/share bookmarks list.
 - [ ] Deferred: OPDS catalogue browser (external library) — kept below, add
       later once the local experience is complete.
 

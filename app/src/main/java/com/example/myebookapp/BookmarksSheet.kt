@@ -20,10 +20,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
@@ -37,6 +41,8 @@ fun BookmarksBottomSheet(
     onDelete: (BookmarkEntity) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val sheetS = rememberModalBottomSheetState(true)
     var pendingDelete by remember { mutableStateOf<BookmarkEntity?>(null) }
     val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
@@ -45,7 +51,10 @@ fun BookmarksBottomSheet(
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
-            Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (bookmarks.isNotEmpty()) TextButton(onClick = { scope.launch { NotesExport.shareBookBookmarks(ctx, book, bookmarks) } }) { Text("Export") }
+            }
             Text(
                 when (bookmarks.size) {
                     0 -> "No bookmarks yet"

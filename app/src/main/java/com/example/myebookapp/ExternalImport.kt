@@ -29,8 +29,49 @@ object ExternalImport {
         val name = displayName(context, uri)
             ?: throw IllegalStateException("This file has no name. Save it to a folder and add the folder instead.")
         val extension = name.substringAfterLast('.', "").lowercase()
+
+        // Plain text, HTML and FictionBook files become proper EPUBs on import.
+        if (TextEpubConverter.supports(extension)) {
+            val converted = TextEpubConverter.convert(context, uri, name)
+            runCatching { ImportCopies.save(context, converted) }
+            val fileUri = Uri.fromFile(converted)
+            val meta = try {
+                EpubParser.parseEpub(context, fileUri, converted.name)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                basicMeta(converted.name)
+            }
+            val cover = meta.coverBitmap?.let { LibraryScanner.saveWebpThumbnail(context, fileUri.toString(), it) }
+            val entry = BookEntity(
+                uriString = fileUri.toString(),
+                fileName = converted.name,
+                format = "EPUB",
+                fileSize = converted.length(),
+                lastModified = converted.lastModified(),
+                title = meta.title,
+                author = meta.author,
+                publishingDate = meta.publishingDate,
+                publisher = meta.publisher,
+                language = meta.language,
+                coverPath = cover,
+                lastLocatorJson = null,
+                progressPercent = 0.0,
+                lastOpenedAt = 0L,
+                metadataExtracted = true,
+                series = meta.series,
+                seriesIndex = meta.seriesIndex,
+                tags = meta.tags
+            )
+            val dao = AppDatabase.getInstance(context).bookDao()
+            dao.clearRemoved(entry.uriString)
+            dao.insertIgnore(entry)
+            return@withContext dao.getByUri(entry.uriString)
+                ?: throw IllegalStateException("Could not add the converted book to the library.")
+        }
+
         val format = SUPPORTED[extension]
-            ?: throw IllegalStateException("This file type is not supported. Try EPUB, CBZ, PDF, MOBI or AZW3.")
+            ?: throw IllegalStateException("This file type is not supported. Try EPUB, CBZ, PDF, MOBI, AZW3, TXT, HTML or FB2.")
 
         val dir = File(context.filesDir, "imports").apply { mkdirs() }
         val dest = destinationFile(context, dir, uri, name)

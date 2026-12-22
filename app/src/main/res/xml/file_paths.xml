@@ -3,4 +3,5 @@
     <files-path name="converted_epubs" path="converted_epubs/" />
     <files-path name="imports" path="imports/" />
     <cache-path name="shared_books" path="shared_books/" />
+    <cache-path name="exports" path="exports/" />
 </paths>

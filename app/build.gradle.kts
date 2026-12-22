@@ -111,4 +111,5 @@ dependencies {
     implementation("androidx.media:media:1.7.0")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.github.junrar:junrar:8.1.2")
+    implementation("org.jsoup:jsoup:1.18.1")
 }
