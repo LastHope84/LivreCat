@@ -3,6 +3,11 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.14]
+### Fixed
+- **External links in EPUBs now work and show where they go first.** Tapping a link to another site opens a confirmation dialog with the full address (selectable and copyable) and Open / Cancel. Open hands only http, https and mailto addresses to the browser or mail app; anything else is refused with a message instead of failing silently. Internal links, contents entries and footnotes keep navigating inside the book as before. Readium 3.1 leaves external links to the host app, so the reader now supplies the missing listener.
+### Tests
+- New source-level guardrails for the link listener, confirmation dialog, allowed schemes and guide wording; the 410-test Python suite passes.
 ## [1.37.13]
 ### Fixed
 - **Sharing downloads from Chrome (and other apps that hide the file name's extension).** LivreCat now declares itself as a share target for any shared file type (`*/*`), so HTML pages and other downloads from Chrome's Downloads screen appear in the share sheet instead of being unavailable. When a shared URI arrives without a usable extension, the importer now identifies the format from a known extension, then the MIME type, then the file's own header (EPUB/PDF/ZIP/DOCX/ODT/RAR/RTF/FB2/HTML/image magic), and gives the working copy the right extension. This fixes the "file type is not supported" message when sharing an FB2 (or other book) whose display name had lost its extension. The file picker and Open with paths use the same detection.

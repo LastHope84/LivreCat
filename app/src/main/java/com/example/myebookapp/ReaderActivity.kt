@@ -19,6 +19,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -178,6 +179,9 @@ class ReaderActivity : FragmentActivity() {
     private var bookmarkOverride by mutableStateOf<Boolean?>(null)
     private var showAppearance by mutableStateOf(false)
     private var showSearch by mutableStateOf(false)
+    // An external link clicked in the book waits here until the reader confirms
+    // where it points; Readium leaves external links to the app in 3.1.
+    private var pendingExternalLink by mutableStateOf<String?>(null)
     // Experimental: correcting the words inside the book itself.
     private var showTextFix by mutableStateOf(false)
     private var textFixFind by mutableStateOf("")
@@ -294,7 +298,7 @@ class ReaderActivity : FragmentActivity() {
                         LocalContentColor provides theme.chromeOnSurface,
                         LocalTextStyle provides LocalTextStyle.current.copy(color = theme.chromeOnSurface)
                     ) {
-                    val anySheetOpen = showToc || showAppearance || showSearch || showQuotes || showBookmarks || dictWord != null
+                    val anySheetOpen = showToc || showAppearance || showSearch || showQuotes || showBookmarks || dictWord != null || pendingExternalLink != null
                     val eink = theme == ReaderPageTheme.EINK
 
                     LaunchedEffect(showControls, anySheetOpen, isLoading, errorMessage, interactionTick) {
@@ -616,6 +620,30 @@ class ReaderActivity : FragmentActivity() {
                             onDismiss = {
                                 dictWord = null
                                 interactionTick++
+                            }
+                        )
+                    }
+                    pendingExternalLink?.let { link ->
+                        AlertDialog(
+                            onDismissRequest = { pendingExternalLink = null },
+                            title = { Text("Open this link?") },
+                            text = {
+                                Column {
+                                    Text("This link goes outside the book:", style = MaterialTheme.typography.bodySmall)
+                                    Spacer(Modifier.height(8.dp))
+                                    SelectionContainer {
+                                        Text(link, style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    pendingExternalLink = null
+                                    openExternalLink(link)
+                                }) { Text("Open") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { pendingExternalLink = null }) { Text("Cancel") }
                             }
                         )
                     }
@@ -1028,6 +1056,11 @@ class ReaderActivity : FragmentActivity() {
         supportFragmentManager.fragmentFactory = navigatorFactory.createFragmentFactory(
             initialLocator = initialLocator,
             initialPreferences = settings.toEpubPreferences(),
+            listener = object : EpubNavigatorFragment.Listener {
+                override fun onExternalLinkActivated(url: AbsoluteUrl) {
+                    this@ReaderActivity.runOnUiThread { pendingExternalLink = url.toString() }
+                }
+            },
             paginationListener = paginationListener,
             configuration = EpubNavigatorFragment.Configuration(
                 readiumCssRsProperties = RsProperties(
@@ -1555,6 +1588,20 @@ class ReaderActivity : FragmentActivity() {
             return true
         }
         return super.onKeyUp(keyCode, event)
+    }
+
+    private fun openExternalLink(url: String) {
+        val uri = runCatching { Uri.parse(url) }.getOrNull()
+        val scheme = uri?.scheme?.lowercase()
+        if (uri == null || (scheme != "http" && scheme != "https" && scheme != "mailto")) {
+            android.widget.Toast.makeText(this, "This link cannot be opened: $url", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(this, "No app can open this link.", android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun flattenToc(links: List<Link>, depth: Int = 0): List<TocEntry> {
