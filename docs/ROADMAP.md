@@ -78,6 +78,8 @@ mirror, with `update.json` pointing at it. Screenshots for the READMEs
     default. (JSON Feed and more sites can follow later.)
   - Boundaries: one URL or one feed fetch at a time, user-initiated, no
     crawling, no login/paywall/anti-bot bypass, optional and disable-able.
+  - Off by default: when disabled it is not shown in the menus and makes no
+    network requests; the user turns it on in Settings when they want it.
 - **First-run tutorial / onboarding.** A short, skippable welcome shown once:
   what LivreCat is (offline, no account), real buttons to Add Folder / Add
   File / Restore a backup, and the reading basics; plus a dismissible
