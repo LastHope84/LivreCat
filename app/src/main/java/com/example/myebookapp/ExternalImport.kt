@@ -77,7 +77,7 @@ object ExternalImport {
         if (uri.scheme == "file") uri.path?.let { runCatching { File(it).inputStream() }.getOrNull() }
         else context.contentResolver.openInputStream(uri)
 
-    private fun importBookBundle(
+    private suspend fun importBookBundle(
         context: Context,
         uri: Uri,
         archiveName: String,
