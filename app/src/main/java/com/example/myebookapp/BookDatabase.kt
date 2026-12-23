@@ -254,6 +254,12 @@ interface BookDao {
     @Query("DELETE FROM books WHERE substr(uriString, 1, length(:prefix)) = :prefix") suspend fun deleteByUriPrefix(prefix: String): Int
     @Query("SELECT COUNT(*) FROM books WHERE scanRootUri = :root AND scanParentId IN (:parentIds)") suspend fun countByScanFolders(root: String, parentIds: List<String>): Int
     @Query("DELETE FROM books WHERE scanRootUri = :root AND scanParentId IN (:parentIds)") suspend fun deleteByScanFolders(root: String, parentIds: List<String>): Int
+    @Query("DELETE FROM books WHERE uriString IN (:uris)") suspend fun deleteByUrisChunk(uris: List<String>): Int
+    @Transaction suspend fun deleteByUris(uris: List<String>): Int {
+        var total = 0
+        for (chunk in uris.distinct().chunked(400)) total += deleteByUrisChunk(chunk)
+        return total
+    }
     @Query("SELECT id FROM books WHERE isFavorite = 1 AND (:showConvertedOriginals OR NOT EXISTS (SELECT 1 FROM conversion_links cl WHERE cl.sourceBookId = books.id))") suspend fun getFavoriteIds(showConvertedOriginals: Boolean = false): List<Long>
     @Query("SELECT id FROM books WHERE readingStatus = :status AND (:showConvertedOriginals OR NOT EXISTS (SELECT 1 FROM conversion_links cl WHERE cl.sourceBookId = books.id))") suspend fun getStatusIds(status: String, showConvertedOriginals: Boolean = false): List<Long>
     @Query("SELECT books.id FROM books JOIN custom_shelf_books ON books.id = custom_shelf_books.bookId WHERE custom_shelf_books.shelfId = :shelfId AND (:showConvertedOriginals OR NOT EXISTS (SELECT 1 FROM conversion_links cl WHERE cl.sourceBookId = books.id))") suspend fun getCustomShelfBookIds(shelfId: Long, showConvertedOriginals: Boolean = false): List<Long>

@@ -288,47 +288,66 @@ object LibraryScanner {
         } catch (e: Exception) { reportStartFailure(app, e) }
     }
 
-    /** Removes a saved root and its library entries. Source ebook files are never touched. */
+    /** Removes a saved root and every library entry inside it. Source files are never touched. */
     suspend fun removeFolder(context: Context, treeUri: Uri): Int = withContext(Dispatchers.IO) {
         val app = context.applicationContext
+        synchronized(lock) { check(activeJob?.isActive != true) { "Stop the current scan before removing a folder." } }
+        val rootId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull().orEmpty()
+        val authority = treeUri.authority
+        val walkedIds = runCatching {
+            if (rootId.isNotEmpty()) collectTreeDocumentIds(app, treeUri, rootId) else emptySet()
+        }.getOrElse {
+            log(app, "Could not list $treeUri while removing it; using document IDs and URI prefix: ${it.message}")
+            emptySet()
+        }
+        val removeRoots = savedRootsWithin(getSavedFolders(app), authority, rootId, walkedIds) + treeUri.toString()
         synchronized(lock) {
             check(activeJob?.isActive != true) { "Stop the current scan before removing a folder." }
-            val saved = getSavedFolders(app) - treeUri.toString()
-            check(app.getSharedPreferences("my_ebook_folders", Context.MODE_PRIVATE).edit()
-                .putStringSet("folder_uris", saved).commit()) { "Could not save the folder list." }
-            val queue = roots(app).filterNot { it == treeUri.toString() }
-            val nextMode = if (queue.isEmpty() && mode(app) == RUNNING) STOPPED else mode(app)
-            save(app, nextMode, queue)
-            _status.update { it.copy(queuedFolders = queue.size) }
+            forgetSavedRoots(app, removeRoots)
         }
+        val dao = AppDatabase.getInstance(app).bookDao()
         val prefix = treeUri.toString().trimEnd('/') + "/document/"
-        val deleted = AppDatabase.getInstance(app).bookDao().deleteByUriPrefix(prefix)
-        runCatching {
-            app.contentResolver.releasePersistableUriPermission(
-                treeUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
-        }
-        clearIgnoredFolders(app, treeUri)
-        log(app, "Removed folder $treeUri: $deleted library entries")
+        val deleted = deleteBooksUnderTree(dao, authority, rootId, walkedIds, prefix)
+        releaseRemovedRoots(app, removeRoots)
+        keepIgnoredInAncestors(app, authority, rootId, null)
+        log(app, "Removed folder $treeUri (${removeRoots.size} saved root(s)): $deleted library entries")
         deleted
     }
 
-    /** Removes the selected subfolder and its descendants from the library. Files are untouched. */
+    /** Removes a subfolder and every library entry inside it. Source files are never touched. */
     suspend fun removeSubfolder(context: Context, rootUri: Uri, directoryId: String): Int = withContext(Dispatchers.IO) {
         val app = context.applicationContext
+        val rootTreeId = runCatching { DocumentsContract.getTreeDocumentId(rootUri) }.getOrNull().orEmpty()
+        if (rootTreeId.isNotEmpty() && directoryId == rootTreeId) {
+            return@withContext removeFolder(context, rootUri)
+        }
         synchronized(lock) { check(activeJob?.isActive != true) { "Stop the current scan before removing a folder." } }
-        val ids = collectDirectoryIds(app, rootUri, directoryId)
+        val authority = rootUri.authority
+        val walkedIds = collectTreeDocumentIds(app, rootUri, directoryId)
+        val removeRoots = savedRootsWithin(getSavedFolders(app), authority, directoryId, walkedIds)
+        synchronized(lock) {
+            check(activeJob?.isActive != true) { "Stop the current scan before removing a folder." }
+            forgetSavedRoots(app, removeRoots)
+        }
         val dao = AppDatabase.getInstance(app).bookDao()
-        var deleted = 0
-        for (chunk in ids.chunked(500)) deleted += dao.deleteByScanFolders(rootUri.toString(), chunk)
-        ignoreFolder(app, rootUri, directoryId)
-        log(app, "Removed subfolder $directoryId under $rootUri: $deleted library entries; skipped in future scans")
+        val deleted = deleteBooksUnderTree(dao, authority, directoryId, walkedIds, null)
+        releaseRemovedRoots(app, removeRoots)
+        keepIgnoredInAncestors(app, authority, directoryId, rootUri.toString())
+        log(app, "Removed subfolder $directoryId under $rootUri (${removeRoots.size} saved root(s)): $deleted library entries; skipped in future scans")
         deleted
     }
 
-    private fun collectDirectoryIds(context: Context, rootUri: Uri, startId: String): List<String> {
-        val out = mutableListOf<String>()
+    /**
+     * Collects every document ID under [startId], files included, by walking
+     * the tree the same way a scan does (hidden folders are skipped).
+     */
+    private fun collectTreeDocumentIds(
+        context: Context,
+        rootUri: Uri,
+        startId: String,
+        limit: Int = 20_000
+    ): Set<String> {
+        val out = LinkedHashSet<String>()
         val queue = ArrayDeque<String>().apply { addLast(startId) }
         val seen = mutableSetOf<String>()
         val projection = arrayOf(
@@ -340,7 +359,7 @@ object LibraryScanner {
             val id = queue.removeFirst()
             if (!seen.add(id)) continue
             out.add(id)
-            if (out.size > 5000) throw IllegalStateException("This folder has too many subfolders to remove safely. Remove its parent folder instead.")
+            if (out.size > limit) throw IllegalStateException("This folder has too many entries to remove safely.")
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(rootUri, id)
             val cursor = context.contentResolver.query(children, projection, null, null, null)
                 ?: throw IllegalStateException("Folder access was lost. Add the folder again, or restore its permission.")
@@ -352,11 +371,106 @@ object LibraryScanner {
                 while (c.moveToNext()) {
                     val childId = c.getString(0) ?: continue
                     val name = c.getString(1) ?: ""
-                    if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR && !name.startsWith(".")) queue.addLast(childId)
+                    val isDirectory = c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR
+                    out.add(childId)
+                    if (out.size > limit) throw IllegalStateException("This folder has too many entries to remove safely.")
+                    if (isDirectory && !name.startsWith(".")) queue.addLast(childId)
                 }
             }
         }
         return out
+    }
+
+    /** Saved roots that are this folder/subfolder or live inside it. */
+    private fun savedRootsWithin(
+        saved: Set<String>,
+        authority: String?,
+        scopeId: String,
+        walkedIds: Set<String>
+    ): Set<String> {
+        val out = LinkedHashSet<String>()
+        for (raw in saved) {
+            val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: continue
+            if (uri.authority != authority) continue
+            val treeId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: continue
+            if (treeId == scopeId || treeId in walkedIds || FolderTree.isInside(scopeId, treeId)) out += raw
+        }
+        return out
+    }
+
+    /**
+     * Deletes every library entry whose document lies inside [scopeId], whatever
+     * saved root originally added it. Matching uses walked document IDs (works
+     * for opaque providers), document-ID path containment, and finally the URI
+     * prefix of this tree as a fallback when the provider could not be listed.
+     */
+    private suspend fun deleteBooksUnderTree(
+        dao: BookDao,
+        authority: String?,
+        scopeId: String,
+        walkedIds: Set<String>,
+        prefix: String?
+    ): Int {
+        val identities = HashSet<String>()
+        FolderTree.identity(authority, scopeId)?.let { identities += it }
+        for (id in walkedIds) FolderTree.identity(authority, id)?.let { identities += it }
+        val toDelete = ArrayList<String>()
+        for (stored in dao.getAllUris()) {
+            val uri = runCatching { Uri.parse(stored) }.getOrNull()
+            val auth = uri?.authority
+            val docId = uri?.let { runCatching { DocumentsContract.getDocumentId(it) }.getOrNull() }
+            val byWalkedId = FolderTree.identity(auth, docId)?.let { it in identities } == true
+            val byPath = auth != null && auth == authority && docId != null && scopeId.isNotEmpty() &&
+                FolderTree.isInside(scopeId, docId)
+            val byPrefix = prefix != null && stored.startsWith(prefix)
+            if (byWalkedId || byPath || byPrefix) toDelete += stored
+        }
+        return dao.deleteByUris(toDelete)
+    }
+
+    private fun forgetSavedRoots(app: Context, removeRoots: Set<String>) {
+        if (removeRoots.isEmpty()) return
+        val saved = getSavedFolders(app) - removeRoots
+        check(app.getSharedPreferences("my_ebook_folders", Context.MODE_PRIVATE).edit()
+            .putStringSet("folder_uris", saved).commit()) { "Could not save the folder list." }
+        val queue = roots(app).filterNot { it in removeRoots }
+        val nextMode = if (queue.isEmpty() && mode(app) == RUNNING) STOPPED else mode(app)
+        save(app, nextMode, queue)
+        _status.update { it.copy(queuedFolders = queue.size) }
+    }
+
+    private fun releaseRemovedRoots(app: Context, removeRoots: Set<String>) {
+        for (removed in removeRoots) {
+            val uri = runCatching { Uri.parse(removed) }.getOrNull() ?: continue
+            runCatching {
+                app.contentResolver.releasePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+            clearIgnoredFolders(app, uri)
+        }
+    }
+
+    /**
+     * A removed folder must not come back when a still-saved parent root is
+     * rescanned later. Ignoring it under every remaining ancestor root keeps it
+     * out until the user includes it again from that root's Subfolders screen.
+     */
+    private fun keepIgnoredInAncestors(app: Context, authority: String?, scopeId: String, alsoRoot: String?) {
+        if (scopeId.isEmpty()) return
+        val targets = LinkedHashSet<String>()
+        if (alsoRoot != null) targets += alsoRoot
+        for (remaining in getSavedFolders(app)) {
+            val uri = runCatching { Uri.parse(remaining) }.getOrNull() ?: continue
+            if (uri.authority != authority) continue
+            val treeId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: continue
+            if (FolderTree.isInside(treeId, scopeId)) targets += remaining
+        }
+        for (target in targets) {
+            val uri = runCatching { Uri.parse(target) }.getOrNull() ?: continue
+            ignoreFolder(app, uri, scopeId)
+        }
     }
 
     private fun startForeground(context: Context) {
