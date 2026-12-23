@@ -80,6 +80,11 @@ mirror, with `update.json` pointing at it. Screenshots for the READMEs
     crawling, no login/paywall/anti-bot bypass, optional and disable-able.
   - Off by default: when disabled it is not shown in the menus and makes no
     network requests; the user turns it on in Settings when they want it.
+- **Double-page zoom guard.** On a two-page spread (PDF and comics), double-tap
+  zoom is off by default, so a double tap cannot zoom one half of the spread by
+  accident; pinch zoom still works. A **Double-tap zoom** switch in the page
+  reader's menu, beside Double page, turns it back on and is remembered.
+  Single-page reading keeps double-tap zoom as it is.
 - **First-run tutorial / onboarding.** A short, skippable welcome shown once:
   what LivreCat is (offline, no account), real buttons to Add Folder / Add
   File / Restore a backup, and the reading basics; plus a dismissible
