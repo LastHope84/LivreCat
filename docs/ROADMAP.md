@@ -60,10 +60,24 @@ mirror, with `update.json` pointing at it. Screenshots for the READMEs
   language, cover and chapters, write and format text, reorder/remove chapters,
   style with the existing stylesheet tools, save into the library as a real
   EPUB — closing the loop from create → edit → repair → merge/split → share.
-- **Wikipedia → EPUB (tiny exporter).** Paste or share a Wikipedia article
-  link, fetch it through the public Wikimedia API, pull lead images, and run it
-  through the HTML→EPUB builder into a readable illustrated book. Small,
-  self-contained, no login.
+- **Article → EPUB (Wikipedia, articles, recipes and feeds).** Paste or share
+  a link and turn it into an offline book. Three layers:
+  - Wikimedia projects (Wikipedia, Wikivoyage, Wikibooks/Cookbook, Wikisource)
+    via the public API, with lead/section images and attribution.
+  - Generic readable-article extraction for ordinary HTML pages (jsoup +
+    readability-style main-content extraction), then the existing HTML→EPUB
+    converter; fails clearly on JS-only, login or paywall pages and never
+    bypasses them.
+  - Local declarative recipes (URL pattern, CSS selectors for title/author/
+    date/body, image/cleanup rules; no executable code) for sites that need a
+    nudge, editable and removable by the user. A recipe that stops matching
+    reports it instead of saving a broken book.
+  - Optional RSS/Atom feed recipes: user-initiated fetch of the latest N
+    articles, either as one issue/book or separate books, deduplicated by feed
+    ID/link, images embedded, no background polling or notifications by
+    default. (JSON Feed and more sites can follow later.)
+  - Boundaries: one URL or one feed fetch at a time, user-initiated, no
+    crawling, no login/paywall/anti-bot bypass, optional and disable-able.
 - **First-run tutorial / onboarding.** A short, skippable welcome shown once:
   what LivreCat is (offline, no account), real buttons to Add Folder / Add
   File / Restore a backup, and the reading basics; plus a dismissible
