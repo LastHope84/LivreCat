@@ -159,7 +159,7 @@ class OfficeEpubConverterTest {
 {\fonttbl{\f0 Arial;}}
 {\stylesheet{\s1\outlinelevel0 Heading 1;}}
 \pard\s1 First RTF\par
-\pard Hello \b bold\b0 \i italic\i0 and caf\'e8.\par
+\pard Hello \b bold\b0 \i italic\i0 and caf\'e9, \u8364?20.\par
 \pard\s1 Second RTF\par
 \pard End.\par
 }"""
@@ -176,6 +176,7 @@ class OfficeEpubConverterTest {
             assertTrue(ch1.contains("<strong>bold</strong>"))
             assertTrue(ch1.contains("<em>italic</em>"))
             assertTrue(ch1.contains("café"))
+            assertTrue(ch1.contains("€20"))
             assertTrue(raw(zip, "OEBPS/chapter2.xhtml").contains("End."))
         }
     }
