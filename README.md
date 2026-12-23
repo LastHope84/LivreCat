@@ -71,8 +71,10 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
 | CBR | Opens as a comic; ZIP-based CBR files use the ZIP reader. |
 | PDF | Opens as pages, with text features when the PDF has a text layer. |
 | MOBI, AZW, AZW3, PRC | Added to the library and offered conversion to EPUB. |
+| TXT, HTML, XHTML, FB2 | Converted to EPUB automatically on import (Add File, Open from another app or Share). |
+| DOC, DOCX, RTF, ODT | Converted to EPUB automatically on import, keeping headings, formatting, tables, lists and embedded images (DOC keeps the Word 97–2003 text). |
 
-The folder scanner ignores other formats and hidden folders. Compatibility varies between files.
+The folder scanner finds EPUB, CBZ, CBR, PDF and MOBI/AZW3/PRC files and ignores hidden folders; TXT, HTML, FB2, DOC, DOCX, RTF and ODT are accepted by Add File, Open from another app and the Share menu. Other formats are ignored. Compatibility varies between files.
 
 ## Privacy
 

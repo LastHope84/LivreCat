@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.11]
+### Added
+- **Word, RTF and OpenDocument files convert to EPUB on import.** Add File, Open from another app and the Android Share menu now accept DOC and DOCX (Word), RTF and ODT (OpenDocument Text) files and turn them into ordinary EPUBs automatically, the same way TXT, HTML and FB2 already did. DOCX and ODT keep their title, author and language, split chapters at Heading 1/2, and preserve bold/italic/underline/strikethrough, superscript/subscript, links, lists, tables and embedded images. RTF keeps its \info title and author, heading styles, character formatting, Unicode and Windows codepage accents (caf\'e8 and \u232 are read correctly) and tables are flattened to text. DOC reads Word 97-2003 text through the OLE compound file and piece table (the format Word itself uses), resolving field results and keeping paragraphs and line breaks; no external converter is needed. A .doc that is really RTF or DOCX is detected and handled as such. The converted EPUB opens immediately and a copy is saved in Downloads/MyEbookApp; the source file is kept.
+- **Share sheet and Open with widened for the new formats.** The manifest now declares Word, WordprocessingML, RTF and OpenDocument MIME types plus .doc/.docx/.rtf/.odt path patterns, so file managers and browsers offer LivreCat for them.
+### Tests
+- New JVM tests build real DOCX, ODT, RTF and Word 97 OLE .doc samples and check metadata, chapter splitting, formatting, tables, lists, image resources and piece-table text extraction; guide/README/manifest guardrails updated; the 400-test Python suite passes.
 ## [1.37.10]
 ### Added
 - **LivreCat in Android's share sheet and "Open with" menu.** It now registers for TXT, HTML/XHTML and FB2 (including generic `application/octet-stream` and XML types that file managers report for them), so sharing or opening these files from a browser, file manager or other app offers LivreCat; they are converted into EPUB on arrival. Sharing plain text with no file creates a small book from the first line's words as its title. Multiple files shared at once are all added; a single share still opens immediately, as before.

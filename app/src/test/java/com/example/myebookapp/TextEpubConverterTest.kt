@@ -103,7 +103,10 @@ class TextEpubConverterTest {
     }
 
     @Test fun supportsTheTextFormats() {
-        for (ext in listOf("txt", "TXT", "text", "html", "htm", "xhtml", "fb2")) assertTrue(TextEpubConverter.supports(ext))
-        assertTrue(!TextEpubConverter.supports("epub") && !TextEpubConverter.supports("docx"))
+        for (ext in listOf("txt", "TXT", "text", "html", "htm", "xhtml", "fb2",
+            "docx", "DOCX", "doc", "rtf", "RTF", "odt", "ODT")) {
+            assertTrue(ext, TextEpubConverter.supports(ext))
+        }
+        assertTrue(!TextEpubConverter.supports("epub") && !TextEpubConverter.supports("xls"))
     }
 }

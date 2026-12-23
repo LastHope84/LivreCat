@@ -37,6 +37,10 @@ class ShareIntentTest(unittest.TestCase):
         mimes = set().union(*(self._mimes(f) for f in sends))
         for expected in ('application/epub+zip', 'application/pdf', 'text/plain', 'text/html',
                          'application/xhtml+xml', 'application/x-fictionbook+xml',
+                         'application/msword',
+                         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                         'application/rtf', 'text/rtf',
+                         'application/vnd.oasis.opendocument.text',
                          'application/octet-stream'):
             self.assertIn(expected, mimes)
 
@@ -52,11 +56,13 @@ class ShareIntentTest(unittest.TestCase):
         views = self._filters_with_action('android.intent.action.VIEW')
         mimes = set().union(*(self._mimes(f) for f in views))
         for expected in ('text/plain', 'text/html', 'application/xhtml+xml',
-                         'application/x-fictionbook+xml', 'application/octet-stream'):
+                         'application/x-fictionbook+xml', 'application/msword',
+                         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                         'application/vnd.oasis.opendocument.text', 'application/octet-stream'):
             self.assertIn(expected, mimes)
         patterns = {d.get(ANDROID + 'pathPattern') for f in views for d in f.findall('data')
                     if d.get(ANDROID + 'pathPattern')}
-        for ext in ('txt', 'html', 'htm', 'xhtml', 'fb2'):
+        for ext in ('txt', 'html', 'htm', 'xhtml', 'fb2', 'docx', 'doc', 'rtf', 'odt'):
             self.assertIn('.*\\\\.' + ext, patterns)
             self.assertIn('.*\\\\.' + ext.upper(), patterns)
 

@@ -38,6 +38,7 @@ highlights with notes, duplicate cleanup, backup/restore.
 
 ### Batch C — Formats and sharing
 - [x] TXT, HTML and FB2 → EPUB conversion on import.
+- [x] Word (DOC, DOCX), RTF and ODT → EPUB conversion on import.
 - [x] Export highlights and notes for a book (or all books) as Markdown/text.
 - [x] Export/share bookmarks list.
 - [x] Deferred: OPDS catalogue browser (external library) — moved to the
@@ -62,6 +63,12 @@ README, GitHub latest release, server mirror). Screenshots for the READMEs
   link, fetch it through the public Wikimedia API, pull lead images, and run it
   through the HTML→EPUB builder into a readable illustrated book. Small,
   self-contained, no login.
+
+### Maybe pile (not scheduled)
+- **Cloud sync** between devices — Rhea is unsure whether she wants it; if it
+  ever happens it must stay optional (no mandatory account or forced cloud),
+  and could work with a folder the user already syncs instead of our own
+  server. Everything else keeps working without it.
 
 ### v3.0.0 — the online frontier (external library / OPDS)
 Starts after v2.0.0 is stable. A catalogue browser for external OPDS libraries:

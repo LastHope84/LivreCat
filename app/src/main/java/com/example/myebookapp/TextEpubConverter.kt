@@ -38,11 +38,16 @@ internal data class TextBook(
     val chapters: List<TextChapter>,
     val coverBytes: ByteArray? = null,
     val coverMediaType: String? = null,
-    val coverExtension: String? = null
+    val coverExtension: String? = null,
+    val resources: List<TextResource> = emptyList()
 )
 
+/** An extra file (usually an image) placed under OEBPS/ and referenced from a chapter. */
+internal data class TextResource(val href: String, val mediaType: String, val bytes: ByteArray)
+
 object TextEpubConverter {
-    private val EXTENSIONS = setOf("txt", "text", "html", "htm", "xhtml", "fb2")
+    private val EXTENSIONS = setOf("txt", "text", "html", "htm", "xhtml", "fb2",
+        "docx", "doc", "rtf", "odt")
     private val CONTROL_CHARS = Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]")
     private val HEADING = Regex("(?im)^[ \\t]{0,3}(?:chapter|capitolo|parte|part|libro|book)\\b[^\\n]{0,70}$")
 
@@ -80,6 +85,7 @@ object TextEpubConverter {
             "txt", "text" -> convertTxt(bytes, fileName)
             "html", "htm", "xhtml" -> convertHtml(bytes, fileName)
             "fb2" -> convertFb2(bytes, fileName)
+            "docx", "doc", "rtf", "odt" -> DocumentEpubConverter.convert(extension, bytes, fileName)
             else -> throw IllegalArgumentException("This file type cannot be converted to EPUB.")
         }
 
@@ -477,6 +483,11 @@ object TextEpubConverter {
                 writeEntry(zip, "OEBPS/$name", cover)
                 name
             } else null
+            book.resources.forEachIndexed { index, resource ->
+                val href = resource.href.trimStart('/')
+                manifest.append("""<item id="res${index + 1}" href="${xmlEscape(href)}" media-type="${xmlEscape(resource.mediaType)}"/>""")
+                writeEntry(zip, "OEBPS/$href", resource.bytes)
+            }
             book.chapters.forEachIndexed { index, chapter ->
                 val id = "ch${index + 1}"
                 val name = "chapter${index + 1}.xhtml"

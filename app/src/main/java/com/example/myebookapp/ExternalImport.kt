@@ -30,7 +30,7 @@ object ExternalImport {
             ?: throw IllegalStateException("This file has no name. Save it to a folder and add the folder instead.")
         val extension = name.substringAfterLast('.', "").lowercase()
 
-        // Plain text, HTML and FictionBook files become proper EPUBs on import.
+        // Plain text, HTML, FictionBook, Word, RTF and OpenDocument files become EPUBs on import.
         if (TextEpubConverter.supports(extension)) {
             val converted = TextEpubConverter.convert(context, uri, name)
             runCatching { ImportCopies.save(context, converted) }
@@ -71,7 +71,7 @@ object ExternalImport {
         }
 
         val format = SUPPORTED[extension]
-            ?: throw IllegalStateException("This file type is not supported. Try EPUB, CBZ, PDF, MOBI, AZW3, TXT, HTML or FB2.")
+            ?: throw IllegalStateException("This file type is not supported. Try EPUB, CBZ, PDF, MOBI, AZW3, TXT, HTML, FB2, DOC, DOCX, RTF or ODT.")
 
         val dir = File(context.filesDir, "imports").apply { mkdirs() }
         val dest = destinationFile(context, dir, uri, name)
