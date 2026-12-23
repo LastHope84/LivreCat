@@ -64,6 +64,11 @@ mirror, with `update.json` pointing at it. Screenshots for the READMEs
   link, fetch it through the public Wikimedia API, pull lead images, and run it
   through the HTML→EPUB builder into a readable illustrated book. Small,
   self-contained, no login.
+- **First-run tutorial / onboarding.** A short, skippable welcome shown once:
+  what LivreCat is (offline, no account), real buttons to Add Folder / Add
+  File / Restore a backup, and the reading basics; plus a dismissible
+  empty-library starter card and once-only contextual tips. Replayable from
+  Settings, never blocking, no new permissions or dependencies.
 
 ### Maybe pile (not scheduled)
 - **Cloud sync** between devices — Rhea is unsure whether she wants it; if it
