@@ -22,7 +22,9 @@ object ExternalImport {
         "mobi" to "MOBI",
         "azw3" to "AZW3",
         "azw" to "AZW3",
-        "prc" to "AZW3"
+        "prc" to "AZW3",
+        "zip" to "CBZ",
+        "rar" to "CBR"
     )
 
     suspend fun import(context: Context, uri: Uri): BookEntity = withContext(Dispatchers.IO) {
@@ -85,9 +87,22 @@ object ExternalImport {
             if (created) dest.delete()
             throw IllegalStateException("The file is empty.")
         }
+        val fileUri = Uri.fromFile(dest)
+        // .zip and .rar are accepted as comics only when they actually contain page images.
+        if (extension == "zip" || extension == "rar") {
+            try {
+                if (format == "CBZ") ComicParser.parse(context, fileUri, dest.name)
+                else CbrParser.parse(context, fileUri, dest.name, dest.length(), dest.lastModified())
+            } catch (e: CancellationException) {
+                if (created) dest.delete()
+                throw e
+            } catch (e: Exception) {
+                if (created) dest.delete()
+                throw IllegalStateException("This archive does not contain comic page images.", e)
+            }
+        }
         if (created) ImportCopies.save(context, dest)
 
-        val fileUri = Uri.fromFile(dest)
         val meta = try {
             when (format) {
                 "EPUB" -> EpubParser.parseEpub(context, fileUri, dest.name)

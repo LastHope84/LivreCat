@@ -62,7 +62,7 @@ class ShareIntentTest(unittest.TestCase):
             self.assertIn(expected, mimes)
         patterns = {d.get(ANDROID + 'pathPattern') for f in views for d in f.findall('data')
                     if d.get(ANDROID + 'pathPattern')}
-        for ext in ('txt', 'html', 'htm', 'xhtml', 'fb2', 'docx', 'doc', 'rtf', 'odt'):
+        for ext in ('txt', 'html', 'htm', 'xhtml', 'fb2', 'docx', 'doc', 'rtf', 'odt', 'zip', 'rar'):
             self.assertIn('.*\\\\.' + ext, patterns)
             self.assertIn('.*\\\\.' + ext.upper(), patterns)
 

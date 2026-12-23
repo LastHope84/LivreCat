@@ -61,9 +61,13 @@ class OfficeFormatSourceTest(unittest.TestCase):
     def test_import_and_error_messages_mention_new_formats(self):
         self.assertIn('TextEpubConverter.supports(extension)', IMPORT)
         self.assertIn('TXT, HTML, FB2, DOC, DOCX, RTF or ODT', IMPORT)
+        self.assertIn('"zip" to "CBZ"', IMPORT)
+        self.assertIn('"rar" to "CBR"', IMPORT)
+        self.assertIn('This archive does not contain comic page images.', IMPORT)
         self.assertIn('TXT, HTML, FB2, DOC, DOCX, RTF and ODT', GUIDE)
         self.assertIn('TXT, HTML, FB2, DOC, DOCX, RTF and ODT', DOC)
         self.assertIn('DOC, DOCX, RTF, ODT', README)
+        self.assertIn('ZIP, RAR', README)
         self.assertIn('Word (DOC, DOCX), RTF and ODT', ROADMAP)
         self.assertIn('Word, RTF and OpenDocument files convert to EPUB', CHANGELOG)
 
