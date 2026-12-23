@@ -27,7 +27,7 @@ jobs:
       # Empty on push/tag builds, so they keep the stable identity.
       APP_ID: ${{ inputs.app_id || 'io.github.LastHope1984.myebookapp' }}
       APP_LABEL: ${{ inputs.app_label || 'LivreCat' }}
-      APP_FEATURES: "Folder library with search, favorites, reading shelves and custom shelves; built-in Comics, PDFs and unshelved shelves; A–Z index rail for large shelves; saved quotes with copy, share and reopen; removed books stay removed; EPUB reader with themes and read-aloud; comic and PDF readers with zoom, text selection, search and read-aloud; offline translation packs; MOBI/AZW3 to EPUB conversion; metadata editing and covers; backup and restore."
+      APP_FEATURES: "Folder library with search, favorites, reading shelves, custom and smart shelves, A–Z rail and global bookmarks; EPUB, PDF and comic readers with themes, text selection, search and read-aloud; EPUB repair (check, regex replace, chapters, stylesheets, split, merge); metadata editing and writing metadata into EPUBs; TXT, HTML, FB2, Word (DOC/DOCX), RTF and ODT conversion on import; ZIP book bundles; MOBI/AZW3 conversion; offline translation packs; Markdown exports; backup and restore."
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

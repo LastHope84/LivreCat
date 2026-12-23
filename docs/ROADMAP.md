@@ -48,13 +48,12 @@ highlights with notes, duplicate cleanup, backup/restore.
 
 ## Release plan — agreed with Rhea on 2026-12-22
 
-### v2.0.0 — the stable LivreCat milestone
-After the 1.37.x experimental builds of the Calibreification pass are tested on
-the phone, promote them as **v2.0.0 stable**: offline-first library, reader,
-repair, curation, conversion, sharing and imports all complete. No new features
-need to block it — only testing and the usual stable release (tag, update.json,
-README, GitHub latest release, server mirror). Screenshots for the READMEs
-(LivreCat and Nightpage) are gathered from Rhea's clean library after testing.
+### v2.0.0 — the stable LivreCat milestone — released 2026-12-23
+Promoted to **v2.0.0 stable** after Rhea tested the 1.37.x experimental builds on
+the phone: offline-first library, reader, repair, curation, conversion, sharing
+and imports all complete. Tagged `v2.0.0`, published on GitHub and the server
+mirror, with `update.json` pointing at it. Screenshots for the READMEs
+(LivreCat and Nightpage) are gathered from Rhea's clean library next.
 
 ### v2.1 — small additions agreed 2026-12-22 (after v2.0.0 is stable)
 - **Create a new EPUB.** A blank/pasted-text book editor: choose title, author,

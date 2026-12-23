@@ -3,6 +3,15 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.0.0]
+### Stable release
+- **LivreCat 2.0.0**, the first stable release after on-device testing of the 1.37.x line. Everything below is stable and included; the 1.37 changelog entries keep the details.
+- **Library curation:** author pages, series order and missing-number notes, smart shelves, global bookmarks, bulk metadata editing, writing metadata and covers into EPUB files.
+- **Book repair and polish:** Check book, regex find/replace with preview, Fix text, Chapters, Stylesheets, Split book, and Merge into one book.
+- **Formats and sharing:** TXT, HTML/XHTML, FB2, Word (DOC/DOCX), RTF and ODT converted to EPUB on import; ZIP archives of EPUBs unpacked onto a named shelf; ZIP/RAR comics; Markdown exports for highlights/notes and bookmarks; Android share sheet/Open with for any shared file with format detection by extension, MIME or content; external links show their address before opening.
+- **Reliability and polish:** interrupted scans keep their counters (including older checkpoints); the A–Z rail highlights the current section and shows its bubble only while touched; the launcher icon has a transparent cat foreground on the artwork's full charcoal background.
+### Tests
+- All JVM unit tests and the 410-test Python suite pass on the v2.0.0 tag.
 ## [1.37.15]
 ### Fixed
 - **Launcher icon background fills the whole adaptive icon.** The cat artwork came with an opaque charcoal tile baked into the foreground layer, so launchers cropped the layer and showed a hard rectangle around the cat. The foreground is now transparent line art, the adaptive background is the artwork's own charcoal (#252525), and the Android 13 monochrome layer is regenerated from the same alpha mask. No rectangle, full background, same cat in the same place.
