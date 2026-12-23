@@ -30,7 +30,7 @@ class BookBundleTest {
         assertEquals("My Books", BookBundle.shelfName("My Books.zip"))
         assertEquals("Imported archive", BookBundle.shelfName(".zip"))
         assertEquals("a_b", BookBundle.folderName("a:b.zip"))
-        assertEquals("archive", BookBundle.folderName(".zip"))
+        assertEquals("Imported archive", BookBundle.folderName(".zip"))
     }
 
     @Test fun downloadsCopyKeepsNestedFoldersUnderArchiveFolder() {
