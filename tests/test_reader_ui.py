@@ -290,10 +290,18 @@ class LibraryNavigationTest(unittest.TestCase):
 
 class LauncherIconTest(unittest.TestCase):
     def test_cat_icon_layers(self):
+        from PIL import Image
         fg = (ROOT / 'app/src/main/res/drawable-nodpi/ic_launcher_foreground.png')
         bg = (RES / 'ic_launcher_background.xml').read_text()
         self.assertTrue(fg.is_file(), 'the artwork layer is a bitmap now')
-        self.assertIn('#323637', bg)
+        self.assertIn('#252525', bg)
+        with Image.open(fg) as im:
+            self.assertEqual(im.mode, 'RGBA')
+            self.assertEqual(im.size, (432, 432))
+            self.assertEqual(im.getpixel((0, 0))[3], 0)
+            lo, hi = im.getchannel('A').getextrema()
+            self.assertEqual(lo, 0)
+            self.assertGreater(hi, 200)
 
     def test_the_themed_icon_is_drawn_from_the_artwork(self):
         # Android 13 tints the monochrome layer with the wallpaper. When that

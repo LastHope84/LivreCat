@@ -3,6 +3,11 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.15]
+### Fixed
+- **Launcher icon background fills the whole adaptive icon.** The cat artwork came with an opaque charcoal tile baked into the foreground layer, so launchers cropped the layer and showed a hard rectangle around the cat. The foreground is now transparent line art, the adaptive background is the artwork's own charcoal (#252525), and the Android 13 monochrome layer is regenerated from the same alpha mask. No rectangle, full background, same cat in the same place.
+### Tests
+- Icon guardrails now check the transparent RGBA foreground, the full-bleed background colour and the artwork bounds; the 410-test Python suite passes.
 ## [1.37.14]
 ### Fixed
 - **External links in EPUBs now work and show where they go first.** Tapping a link to another site opens a confirmation dialog with the full address (selectable and copyable) and Open / Cancel. Open hands only http, https and mailto addresses to the browser or mail app; anything else is refused with a message instead of failing silently. Internal links, contents entries and footnotes keep navigating inside the book as before. Readium 3.1 leaves external links to the host app, so the reader now supplies the missing listener.
