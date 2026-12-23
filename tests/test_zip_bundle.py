@@ -30,7 +30,7 @@ class ZipBundleTest(unittest.TestCase):
             self.assertIn(name, unit)
 
     def test_import_extracts_epubs_and_creates_custom_shelf(self):
-        for token in ('suspend fun importBatch(', 'private fun importBookBundle(',
+        for token in ('suspend fun importBatch(', 'private suspend fun importBookBundle(',
                       'BookBundle.epubEntries(', 'ZipInputStream', 'imports/archives' if False else '"archives"',
                       'CustomShelf(name = shelfName)', 'addBooksToCustomShelf',
                       'createCustomShelf', 'ImportCopies.save(context, file, BookBundle.downloadsFolder',
@@ -38,6 +38,14 @@ class ZipBundleTest(unittest.TestCase):
             self.assertIn(token, IMPORT)
         self.assertIn('ImportBatch', IMPORT)
         self.assertIn('epubNames', IMPORT)
+
+    def test_shared_downloads_resolve_broken_extensions(self):
+        for token in ('private fun resolveExtension(', 'private fun sniffExtension(',
+                      'private fun effectiveName(', 'sniffExtension(context, uri)',
+                      '"application/octet-stream"', '<fictionbook', '<!doctype html',
+                      'EffectiveName' if False else 'imported.$extension'):
+            self.assertIn(token, IMPORT)
+        self.assertIn('resolveExtension(context, uri, rawName)', IMPORT)
 
     def test_downloads_copy_keeps_archive_folder(self):
         self.assertIn('fun save(context: Context, source: File, folderParts: List<String> = emptyList())', COPIES)

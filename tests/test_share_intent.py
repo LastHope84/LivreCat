@@ -51,6 +51,13 @@ class ShareIntentTest(unittest.TestCase):
         self.assertIn('application/epub+zip', mimes)
         self.assertIn('text/plain', mimes)
         self.assertIn('application/octet-stream', mimes)
+        self.assertIn('*/*', mimes)
+
+    def test_share_accepts_any_file_type_from_chrome(self):
+        sends = self._filters_with_action('android.intent.action.SEND')
+        mimes = set().union(*(self._mimes(f) for f in sends))
+        self.assertIn('*/*', mimes)
+        self.assertIn('text/html', mimes)
 
     def test_view_handles_new_formats_by_mime_and_extension(self):
         views = self._filters_with_action('android.intent.action.VIEW')

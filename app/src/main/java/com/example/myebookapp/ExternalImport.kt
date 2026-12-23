@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.InputStream
+import java.util.Locale
 import java.util.zip.ZipInputStream
 
 /**
@@ -39,13 +40,121 @@ object ExternalImport {
      * Downloads/MyEbookApp/<archive name>/ keeping any nested folders.
      */
     suspend fun importBatch(context: Context, uri: Uri): ImportBatch = withContext(Dispatchers.IO) {
-        val name = displayName(context, uri)
-        val extension = name?.substringAfterLast('.', "")?.lowercase().orEmpty()
+        val rawName = displayName(context, uri)
+        val extension = resolveExtension(context, uri, rawName)
         if (extension != "zip") return@withContext ImportBatch(listOf(import(context, uri)))
+        val name = effectiveName(rawName.orEmpty(), extension)
         val entryNames = zipEntryNames(context, uri)
         val epubs = BookBundle.epubEntries(entryNames)
         if (epubs.isEmpty()) return@withContext ImportBatch(listOf(import(context, uri)))
-        importBookBundle(context, uri, name.orEmpty(), epubs.toSet())
+        importBookBundle(context, uri, name, epubs.toSet())
+    }
+
+    /**
+     * Some share sources (Chrome downloads among them) hand over a content URI
+     * whose display name has lost its extension, or a generic MIME type. Trust
+     * a known extension first, then the MIME type, then the file's own bytes.
+     */
+    private fun resolveExtension(context: Context, uri: Uri, name: String?): String {
+        val fromName = name.orEmpty().substringAfterLast('.', "").lowercase(Locale.ROOT)
+        if (fromName.isNotEmpty() && (TextEpubConverter.supports(fromName) || SUPPORTED.containsKey(fromName))) {
+            return fromName
+        }
+        val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+            ?.lowercase(Locale.ROOT)?.substringBefore(';')?.trim().orEmpty()
+        val fromMime = when (mime) {
+            "application/epub+zip" -> "epub"
+            "application/pdf" -> "pdf"
+            "application/x-mobipocket-ebook" -> "mobi"
+            "application/vnd.amazon.mobi8-ebook" -> "azw3"
+            "application/zip", "application/x-zip-compressed", "application/vnd.comicbook+zip",
+            "application/x-cbz", "application/comicbook+zip", "application/x-comicbook+zip" -> null
+            "application/vnd.comicbook-rar", "application/x-cbr", "application/x-rar-compressed",
+            "application/vnd.rar", "application/x-rar" -> "rar"
+            "text/html" -> "html"
+            "application/xhtml+xml" -> "xhtml"
+            "application/x-fictionbook+xml", "application/fb2+xml" -> "fb2"
+            "application/msword" -> "doc"
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
+            "application/rtf", "text/rtf" -> "rtf"
+            "application/vnd.oasis.opendocument.text" -> "odt"
+            else -> null
+        }
+        val isZipMime = mime in setOf(
+            "application/zip", "application/x-zip-compressed", "application/vnd.comicbook+zip",
+            "application/x-cbz", "application/comicbook+zip", "application/x-comicbook+zip"
+        )
+        if (isZipMime) {
+            val sniffed = sniffExtension(context, uri)
+            return if (sniffed.isNotEmpty()) sniffed else "zip"
+        }
+        if (mime == "text/plain" || mime == "application/octet-stream" ||
+            mime == "application/xml" || mime == "text/xml" || mime.isEmpty()) {
+            val sniffed = sniffExtension(context, uri)
+            if (sniffed.isNotEmpty()) return sniffed
+            if (mime == "text/plain") return "txt"
+        }
+        if (fromMime != null) return fromMime
+        return sniffExtension(context, uri)
+    }
+
+    /** Reads just enough bytes to tell a book apart when its name/MIME say nothing. */
+    private fun sniffExtension(context: Context, uri: Uri): String {
+        val stream = openRaw(context, uri) ?: return ""
+        val head = ByteArray(4096)
+        val read = runCatching {
+            stream.use { input ->
+                var total = 0
+                while (total < head.size) {
+                    val n = input.read(head, total, head.size - total)
+                    if (n <= 0) break
+                    total += n
+                }
+                total
+            }
+        }.getOrDefault(0)
+        if (read <= 0) return ""
+        if (read >= 4 && head[0] == '%'.code.toByte() && head[1] == 'P'.code.toByte() &&
+            head[2] == 'D'.code.toByte() && head[3] == 'F'.code.toByte()) return "pdf"
+        if (read >= 4 && head[0] == 0xD0.toByte() && head[1] == 0xCF.toByte() &&
+            head[2] == 0x11.toByte() && head[3] == 0xE0.toByte()) return "doc"
+        if (read >= 4 && head[0] == 'R'.code.toByte() && head[1] == 'a'.code.toByte() &&
+            head[2] == 'r'.code.toByte() && head[3] == '!'.code.toByte()) return "rar"
+        if (read >= 4 && head[0] == 0x50.toByte() && head[1] == 0x4B.toByte()) {
+            val names = runCatching { zipEntryNames(context, uri) }.getOrDefault(emptyList())
+            return when {
+                names.any { it.equals("word/document.xml", true) } -> "docx"
+                names.any { it.equals("content.xml", true) } -> "odt"
+                names.any { it.equals("META-INF/container.xml", true) } -> "epub"
+                names.any { it.endsWith(".epub", true) } -> "zip"
+                names.any { entry ->
+                    entry.substringAfterLast('.', "").lowercase(Locale.ROOT) in
+                        setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "avif")
+                } -> "cbz"
+                else -> "zip"
+            }
+        }
+        if (read >= 3 && head[0] == 0xFF.toByte() && head[1] == 0xD8.toByte()) return ""
+        if (read >= 4 && head[0] == 0x89.toByte() && head[1] == 'P'.code.toByte() &&
+            head[2] == 'N'.code.toByte() && head[3] == 'G'.code.toByte()) return ""
+        if (read >= 4 && head[0] == 'G'.code.toByte() && head[1] == 'I'.code.toByte() &&
+            head[2] == 'F'.code.toByte()) return ""
+        val text = String(head, 0, read, Charsets.ISO_8859_1)
+            .trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+        if (text.startsWith("{\\rtf")) return "rtf"
+        val lower = text.lowercase(Locale.ROOT)
+        if (lower.contains("<fictionbook")) return "fb2"
+        if (lower.contains("<!doctype html") || lower.contains("<html")) return "html"
+        val printable = text.count { it == '\n' || it == '\r' || it == '\t' || it.code in 0x20..0x7E || it.code >= 0xA0 }
+        if (text.isNotEmpty() && printable >= text.length * 9 / 10) return "txt"
+        return ""
+    }
+
+    private fun effectiveName(rawName: String, extension: String): String {
+        if (extension.isEmpty()) return rawName
+        if (rawName.substringAfterLast('.', "").equals(extension, ignoreCase = true)) return rawName
+        val base = if ('.' in rawName) rawName.substringBeforeLast('.') else rawName
+        return if (base.isBlank()) "imported.$extension" else "$base.$extension"
     }
 
     private fun zipEntryNames(context: Context, uri: Uri): List<String> {
@@ -183,9 +292,13 @@ object ExternalImport {
     }
 
     suspend fun import(context: Context, uri: Uri): BookEntity = withContext(Dispatchers.IO) {
-        val name = displayName(context, uri)
+        val rawName = displayName(context, uri)
             ?: throw IllegalStateException("This file has no name. Save it to a folder and add the folder instead.")
-        val extension = name.substringAfterLast('.', "").lowercase()
+        val extension = resolveExtension(context, uri, rawName)
+        if (extension.isEmpty()) {
+            throw IllegalStateException("This file type is not supported. Try EPUB, CBZ, PDF, MOBI, AZW3, TXT, HTML, FB2, DOC, DOCX, RTF or ODT.")
+        }
+        val name = effectiveName(rawName, extension)
 
         // Plain text, HTML, FictionBook, Word, RTF and OpenDocument files become EPUBs on import.
         if (TextEpubConverter.supports(extension)) {

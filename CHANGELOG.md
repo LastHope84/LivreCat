@@ -3,6 +3,11 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [1.37.13]
+### Fixed
+- **Sharing downloads from Chrome (and other apps that hide the file name's extension).** LivreCat now declares itself as a share target for any shared file type (`*/*`), so HTML pages and other downloads from Chrome's Downloads screen appear in the share sheet instead of being unavailable. When a shared URI arrives without a usable extension, the importer now identifies the format from a known extension, then the MIME type, then the file's own header (EPUB/PDF/ZIP/DOCX/ODT/RAR/RTF/FB2/HTML/image magic), and gives the working copy the right extension. This fixes the "file type is not supported" message when sharing an FB2 (or other book) whose display name had lost its extension. The file picker and Open with paths use the same detection.
+### Tests
+- Updated share-sheet manifest guardrails for the any-file share filter and added source-level checks for extension/MIME/content sniffing; the 407-test Python suite passes.
 ## [1.37.12]
 ### Added
 - **A ZIP of EPUBs becomes a shelf.** Adding or opening a ZIP that contains EPUB books now treats it as a book bundle: every EPUB is extracted, added to the library as an ordinary book with its metadata and cover, and placed on a custom shelf named after the archive (reusing it if it already exists). The shelf behaves like a subfolder; the books also appear in All Books, search, reading, editing, backups and every other feature. Copies of the extracted EPUBs are saved in Downloads/MyEbookApp/<archive name>/ and keep any nested folders from inside the ZIP. Paths inside the archive are sanitized, hidden/macOS metadata entries and traversal paths are skipped, and extraction has size caps. A ZIP of images is still treated as a comic, and a ZIP with neither EPUBs nor comic pages is refused with a clear message.
