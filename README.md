@@ -73,9 +73,10 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
 | MOBI, AZW, AZW3, PRC | Added to the library and offered conversion to EPUB. |
 | TXT, HTML, XHTML, FB2 | Converted to EPUB automatically on import (Add File, Open from another app or Share). |
 | DOC, DOCX, RTF, ODT | Converted to EPUB automatically on import, keeping headings, formatting, tables, lists and embedded images (DOC keeps the Word 97–2003 text). |
-| ZIP, RAR | Accepted by Add File / Open with as a comic (CBZ/CBR) when the archive contains page images. |
+| ZIP (EPUB bundle) | A ZIP containing EPUBs is unpacked into books on a custom shelf named after the archive; copies are saved under Downloads/MyEbookApp/<archive name>/ with nested folders kept. |
+| ZIP, RAR (comics) | Accepted by Add File / Open with as a comic (CBZ/CBR) when the archive contains page images. |
 
-The folder scanner finds EPUB, CBZ, CBR, PDF and MOBI/AZW3/PRC files and ignores hidden folders; TXT, HTML, FB2, DOC, DOCX, RTF and ODT (and .zip/.rar comic archives with page images) are accepted by Add File, Open from another app and the Share menu. Other formats are ignored. Compatibility varies between files.
+The folder scanner finds EPUB, CBZ, CBR, PDF and MOBI/AZW3/PRC files and ignores hidden folders; TXT, HTML, FB2, DOC, DOCX, RTF and ODT (and .zip archives of EPUBs or page images, plus .rar comic archives) are accepted by Add File, Open from another app and the Share menu. Other formats are ignored. Compatibility varies between files.
 
 ## Privacy
 

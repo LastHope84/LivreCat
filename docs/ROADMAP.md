@@ -39,6 +39,8 @@ highlights with notes, duplicate cleanup, backup/restore.
 ### Batch C — Formats and sharing
 - [x] TXT, HTML and FB2 → EPUB conversion on import.
 - [x] Word (DOC, DOCX), RTF and ODT → EPUB conversion on import.
+- [x] ZIP of EPUBs as a library shelf (extracts the books, copies kept under
+      Downloads/MyEbookApp/<archive name>/).
 - [x] Export highlights and notes for a book (or all books) as Markdown/text.
 - [x] Export/share bookmarks list.
 - [x] Deferred: OPDS catalogue browser (external library) — moved to the

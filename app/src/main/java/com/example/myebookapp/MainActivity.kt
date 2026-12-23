@@ -98,22 +98,22 @@ private fun importAndOpen(uris: List<Uri>) {
     didAutoOpen = true
     lifecycleScope.launch {
         try {
-            var first: BookEntity? = null
-            var added = 0
+            val books = ArrayList<BookEntity>()
+            val shelves = LinkedHashSet<String>()
             val errors = ArrayList<String>()
             for (uri in uris) {
                 try {
-                    val book = withContext(Dispatchers.IO) { ExternalImport.import(applicationContext, uri) }
-                    if (first == null) first = book
-                    added++
+                    val batch = withContext(Dispatchers.IO) { ExternalImport.importBatch(applicationContext, uri) }
+                    books += batch.books
+                    batch.shelfName?.let { shelves += it }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     errors += e.localizedMessage ?: "Could not open the file."
                 }
             }
-            val book = first
-            if (book != null && uris.size == 1 && errors.isEmpty()) {
+            val book = books.singleOrNull()
+            if (book != null && uris.size == 1 && errors.isEmpty() && shelves.isEmpty()) {
                 when (book.format) {
                     "EPUB", "CBZ", "CBR", "PDF" -> openInReader(this@MainActivity, book)
                     else -> Toast.makeText(
@@ -122,9 +122,14 @@ private fun importAndOpen(uris: List<Uri>) {
                         Toast.LENGTH_LONG
                     ).show()
                 }
-            } else if (added > 0) {
+            } else if (books.isNotEmpty()) {
+                val shelfText = if (shelves.size == 1) " to shelf \"${shelves.first()}\"" else ""
                 val suffix = if (errors.isEmpty()) "" else " ${errors.size} could not be opened."
-                Toast.makeText(this@MainActivity, "Added $added ${if (added == 1) "book" else "books"} to your library.$suffix", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this@MainActivity,
+                    "Added ${books.size} ${if (books.size == 1) "book" else "books"} to your library$shelfText.$suffix",
+                    Toast.LENGTH_LONG
+                ).show()
             } else if (errors.isNotEmpty()) {
                 Toast.makeText(this@MainActivity, errors.first(), Toast.LENGTH_LONG).show()
             }
@@ -716,11 +721,14 @@ val fileP = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultip
     importingFiles = true
     scp.launch {
         val added = mutableListOf<BookEntity>()
+        val shelves = LinkedHashSet<String>()
         var failed = 0
         try {
             for (uri in uris) {
                 try {
-                    added += withContext(Dispatchers.IO) { ExternalImport.import(ctx, uri) }
+                    val batch = withContext(Dispatchers.IO) { ExternalImport.importBatch(ctx, uri) }
+                    added += batch.books
+                    batch.shelfName?.let { shelves += it }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -730,12 +738,13 @@ val fileP = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultip
             when {
                 added.isEmpty() -> Toast.makeText(ctx, "No files could be added.", Toast.LENGTH_LONG).show()
                 else -> {
+                    val shelfText = if (shelves.size == 1) " to shelf \"${shelves.first()}\"" else ""
                     Toast.makeText(
                         ctx,
-                        "Added ${added.size} file${if (added.size == 1) "" else "s"}${if (failed > 0) "; $failed failed" else ""}.",
+                        "Added ${added.size} ${if (added.size == 1) "book" else "books"} to your library$shelfText${if (failed > 0) "; $failed failed" else ""}.",
                         Toast.LENGTH_LONG
                     ).show()
-                    if (added.size == 1) {
+                    if (added.size == 1 && shelves.isEmpty()) {
                         val book = added.first()
                         if (book.format in setOf("EPUB", "CBZ", "CBR", "PDF")) openInReader(ctx, book) else selB = book
                     }
