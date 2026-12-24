@@ -69,7 +69,7 @@ Long-press a cover to enter selection mode; tap covers to select or deselect the
 Tap a book, then Read Book or Continue. The reader stores your position and progress for a library book; Continue returns to the saved position when available. EPUB layout and navigation depend on the book.
 
 ### Reader controls
-Tap the middle of the page to show or hide the controls; a tap near the edge turns the page instead. They also hide automatically after a few seconds, and immediately when the page turns. The top bar has Back, Find, read-aloud and Aa; the bookmark is the ribbon on the page itself. The ⋮ menu holds Table of contents, Bookmarks and Highlights, then **Orientation ▸** (Auto, Portrait, Landscape, with a tick on the current one) and **Edit file ▸**, which is where the book's own editing tools live. The bottom bar has previous/next arrows, a position slider, page/position and percentage. Drag the slider to jump when the book supplies positions.
+Tap the middle of the page to show or hide the controls; a tap near the edge turns the page instead. They also hide automatically after a few seconds, and immediately when the page turns. The top bar has Back, Find, read-aloud and Aa; the bookmark is the ribbon on the page itself. The ⋮ menu holds Table of contents, Bookmarks, Highlights and **Share**, then **Orientation ▸** (Auto, Portrait, Landscape, with a tick on the current one) and **Edit file ▸**, which is where the book's own editing tools live. The bottom bar has previous/next arrows, a position slider, page/position and percentage. Drag the slider to jump when the book supplies positions.
 
 ### Chapters and search
 Tap TOC and choose an entry to jump there. If the book has no table of contents, the app offers reading-order sections instead. Tap Find, enter a word or name, tap Find and select a result. Results depend on the book's searchable text.
@@ -89,7 +89,7 @@ Only the words change: styles, images, chapters and the table of contents stay e
 The reader's ⋮ menu holds an **Edit file** entry whenever Settings, Additional features has **Enable book editor** switched on. It opens in place to these tools:
 
 - **Fix text in this book** corrects a word everywhere it appears, as described above, with an optional regular expression and a preview of matches before writing.
-- **Check book** inspects the EPUB without changing it: missing manifest files, reading-order entries pointing at nothing, broken internal links, files not in the manifest, missing metadata or cover. When reading-order entries are dead it offers Fix dead spine links, which removes only those entries.
+- **Check book** inspects the EPUB without changing it: missing manifest files, reading-order entries pointing at nothing, broken internal links, files not in the manifest, missing metadata or cover. When reading-order entries are dead it offers Fix dead spine links, which removes only those entries, and offers Share after it fixes dead spine links.
 - **Chapters** lists the book's documents in reading order, with the title its own table of contents gives it, and lets you remove a chapter or move it up and down. Removing deletes the file from the book, its entry in the reading order, its entry in the package and its contents entry; a book with one document left is refused.
 - **Split book** cuts the EPUB into parts at the chapters you tick. Each part becomes a new book in the library with its own title ending in Part N of M; the original stays as it is. Files, styles and images are copied into every part, the reading order and contents list keep only that part's chapters, and highlights, bookmarks and reading progress are copied to the part their chapter belongs to.
 - **Stylesheets** lists the book's own CSS files with their sizes, including any the package forgot to declare. Open one to edit it.
@@ -116,7 +116,7 @@ Tap the play icon in the reader top bar to hear the book read aloud from your po
 CBZ files are added by the folder scanner like books. Tap a comic, then Read Comic or Continue. Pages open full screen, one at a time. Swipe left or right, or tap the left and right edges of the page, to turn pages. Tap the middle of the page to show or hide the controls.
 
 ### Controls
-The top bar shows Back, the title and the current page out of the total. The bottom bar has a slider to jump to any page. Tap Left to right or Right to left to change page direction; Right to left suits manga. The choice is remembered for every comic.
+The top bar shows Back, the title and the current page out of the total, and its ⋮ menu holds Bookmarks, Highlights and **Share**. The bottom bar has a slider to jump to any page. Tap Left to right or Right to left to change page direction; Right to left suits manga. The choice is remembered for every comic.
 
 ### Zoom
 Pinch to zoom in, drag to move around a zoomed page, and double-tap to zoom in or back out. While a page is zoomed, swiping no longer turns pages, so you can pan freely. Double-tap to return to the whole page, then swipe as usual.
@@ -133,7 +133,7 @@ Share sends the original comic file. Comics are not sent to Kindle from this app
 PDF files are added by the folder scanner or opened from another app. Tap a PDF, then Read PDF or Continue. Pages open full screen, one at a time. Swipe left or right, or tap the left and right edges, to turn pages; tap the middle to show or hide the controls.
 
 ### Controls and zoom
-The top bar shows Back, the title and the current page out of the total, with Find and read-aloud icons when the PDF has text; the bookmark is the ribbon on the page itself. The ⋮ menu holds Bookmarks and Highlights, then **Double page**, **Rotate page 90°** and the screen orientation choices. The bottom bar has a page slider and the Left to right / Right to left switch. Tap the page counter to type a page and jump straight to it, which is quicker than dragging the slider through a long book. Pinch to zoom, drag to move around a zoomed page, and double-tap to zoom in or back out. A pinch smaller than a few percent is ignored rather than counted as a zoom, so the page cannot get stuck in a zoom you cannot see.
+The top bar shows Back, the title and the current page out of the total, with Find and read-aloud icons when the PDF has text; the bookmark is the ribbon on the page itself. The ⋮ menu holds Bookmarks, Highlights and **Share**, then **Double page**, **Rotate page 90°** and the screen orientation choices. The bottom bar has a page slider and the Left to right / Right to left switch. Tap the page counter to type a page and jump straight to it, which is quicker than dragging the slider through a long book. Pinch to zoom, drag to move around a zoomed page, and double-tap to zoom in or back out. A pinch smaller than a few percent is ignored rather than counted as a zoom, so the page cannot get stuck in a zoom you cannot see.
 
 ### Double page, rotation and orientation
 **Double page** shows two pages side by side, for a tablet or any screen wide enough. The first page stands alone, the way a cover does, and every later pair faces each other; the page counter names the pair ("12–13 / 400"). Both pages can be selected from, highlights and search marks stay where they belong, and read aloud reads the facing page next even though the screen does not move. Turning off double page keeps your place.
@@ -204,7 +204,7 @@ By default, converted EPUBs are in the app's private storage. In Settings, Choos
 ## Share and Send to Kindle
 
 ### Share
-Tap a book, then Share, and choose an app from Android's share sheet. The app prepares the book file as an attachment; you finish the action in the chosen app. If you edited the book's details or cover in the app, the attachment is a copy that includes those corrections; the original file is untouched.
+Tap a book, then Share, and choose an app from Android's share sheet. The app prepares the book file as an attachment; you finish the action in the chosen app. If you edited the book's details or cover in the app, the attachment is a copy that includes those corrections; the original file is untouched. The reader's ⋮ menu also has Share, so a book can be shared without leaving it, including right after Fix text, Check book or another repair; the file shared is the one on disk with those fixes in it. After Check book fixes dead spine links, its dialog offers Share directly too.
 
 ### Kindle
 In the library menu, open Settings, enter your Send to Kindle email and tap Save. Open an EPUB's details and tap Send to Kindle; choose an email app in the chooser, check the prepared message and send it yourself. A non-EPUB must first be converted for this button. Delivery depends on your mail app and Amazon's current requirements, including approved sender settings.

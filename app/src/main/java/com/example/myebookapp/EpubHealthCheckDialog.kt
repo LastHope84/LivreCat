@@ -40,7 +40,8 @@ import kotlinx.coroutines.withContext
 internal fun EpubHealthCheckDialog(
     uri: Uri,
     onDismiss: () -> Unit,
-    onReopen: (() -> Unit)? = null
+    onReopen: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -178,6 +179,9 @@ internal fun EpubHealthCheckDialog(
                             }
                         )
                     }
+                }
+                if (fixed && onShare != null) {
+                    TextButton(onClick = onShare) { Text("Share") }
                 }
                 if (fixed && onReopen != null) {
                     TextButton(onClick = onReopen) { Text("Reopen the book") }

@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.0.3]
+### Added
+- **Share from the reader.** The EPUB, PDF and comic reader menus now have a Share entry next to Bookmarks and Highlights. It prepares the file on disk as an attachment through the same share sheet as the library, so a book repaired with Fix text, Check book or another edit can be shared straight away with those fixes in it. After Check book fixes dead spine links, its dialog also offers Share directly.
+### Tests
+- New source-level checks for the Share menu entries, the share icon, FileOpener wiring and the post-fix Share button, plus guide wording; the 420-test Python suite passes.
+
 ## [2.0.2]
 ### Added
 - **Copy selected text in the EPUB reader.** The EPUB selection menu now offers Copy alongside Define and Highlight, putting the selected passage on the clipboard and showing a short "Copied" confirmation. The PDF reader already had it.

@@ -104,6 +104,30 @@ class SelectionCopyTest(unittest.TestCase):
         self.assertNotIn('nav?.clearSelection()\n            val clipboard', body.split('if (text == null)')[0])
 
 
+class ReaderShareTest(unittest.TestCase):
+    def test_the_epub_reader_menu_offers_share(self):
+        self.assertIn('onShare = if (bookEntity != null) ({ interactionTick++; shareBook() }) else null', READER)
+        self.assertIn('private fun shareBook()', READER)
+        self.assertIn('FileOpener.prepareShareIntent(this@ReaderActivity, listOf(book))', READER)
+        self.assertIn('onShare: (() -> Unit)? = null', OVERLAYS)
+        self.assertIn('text = { Text("Share") }', OVERLAYS)
+        self.assertIn('R.drawable.ic_share', OVERLAYS)
+        icon = (RES / 'ic_share.xml').read_text()
+        self.assertIn('M18,16.08c', icon)
+
+    def test_pdf_and_comic_readers_offer_share_too(self):
+        self.assertIn('FileOpener.prepareShareIntent(context, listOf(shareBook))', PAGE)
+        self.assertIn('text = { Text("Share") }', PAGE)
+        self.assertIn('R.drawable.ic_share', PAGE)
+        self.assertIn('onShare != null', PAGE)
+
+    def test_check_book_offers_share_after_fixing(self):
+        health = (SRC / 'EpubHealthCheckDialog.kt').read_text()
+        self.assertIn('onShare: (() -> Unit)? = null', health)
+        self.assertIn('if (fixed && onShare != null)', health)
+        self.assertIn('onShare = if (bookEntity != null) ({ shareBook() }) else null', READER)
+
+
 class PageSliderTest(unittest.TestCase):
     """A tap on the track turns one page; only a drag seeks."""
 
@@ -177,6 +201,12 @@ class GuideMatchesAppTest(unittest.TestCase):
         for name, text in (('guide', self.GUIDE), ('in-app', self.IN_APP)):
             with self.subTest(name):
                 self.assertIn('choose Copy in the selection menu', text)
+
+    def test_both_guides_mention_share_in_the_reader(self):
+        for name, text in (('guide', self.GUIDE), ('in-app', self.IN_APP)):
+            with self.subTest(name):
+                self.assertIn("reader's ⋮ menu also has Share", text)
+                self.assertIn('offers Share after it fixes dead spine links', text)
 
 
 class SortMenuTest(unittest.TestCase):

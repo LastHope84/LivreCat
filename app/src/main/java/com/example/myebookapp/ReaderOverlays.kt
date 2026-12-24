@@ -210,6 +210,7 @@ fun ReaderMinimalTopBar(
     onSplitBook: (() -> Unit)? = null,
     onOpenStyles: (() -> Unit)? = null,
     onOpenBookmarks: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
     ttsState: TtsState = TtsState.IDLE,
     onToggleTts: () -> Unit = {},
     pageTheme: ReaderPageTheme = ReaderPageTheme.LIGHT
@@ -305,6 +306,13 @@ fun ReaderMinimalTopBar(
                                 text = { Text("Highlights") },
                                 leadingIcon = { Text("❝", style = MaterialTheme.typography.titleMedium) },
                                 onClick = { overflowOpen = false; onOpenQuotes() }
+                            )
+                        }
+                        if (onShare != null) {
+                            DropdownMenuItem(
+                                text = { Text("Share") },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+                                onClick = { overflowOpen = false; onShare() }
                             )
                         }
                         HorizontalDivider()

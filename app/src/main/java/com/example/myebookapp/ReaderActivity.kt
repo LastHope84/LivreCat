@@ -374,6 +374,7 @@ class ReaderActivity : FragmentActivity() {
                                 showHealthCheck = true
                             }) else null,
                             onOpenBookmarks = if (bookEntity != null) ({ interactionTick++; showBookmarks = true }) else null,
+                            onShare = if (bookEntity != null) ({ interactionTick++; shareBook() }) else null,
                             ttsState = ttsState,
                             onToggleTts = { toggleTts() }
                         )
@@ -523,7 +524,8 @@ class ReaderActivity : FragmentActivity() {
                                 showHealthCheck = false
                                 interactionTick++
                             },
-                            onReopen = { reopenAfterEdit() }
+                            onReopen = { reopenAfterEdit() },
+                            onShare = if (bookEntity != null) ({ shareBook() }) else null
                         )
                     }
 
@@ -1475,6 +1477,34 @@ class ReaderActivity : FragmentActivity() {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             clipboard?.setPrimaryClip(ClipData.newPlainText("Selected text", text))
             android.widget.Toast.makeText(this@ReaderActivity, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Shares the file on disk, so a book just fixed in the reader goes out corrected. */
+    private fun shareBook() {
+        val book = bookEntity ?: run {
+            android.widget.Toast.makeText(
+                this@ReaderActivity, "This book is not in the library anymore.", android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        lifecycleScope.launch {
+            val prepared = withContext(Dispatchers.IO) {
+                runCatching { FileOpener.prepareShareIntent(this@ReaderActivity, listOf(book)) }
+            }
+            prepared.onSuccess { chooser ->
+                runCatching { startActivity(chooser) }.onFailure {
+                    android.widget.Toast.makeText(
+                        this@ReaderActivity, "No app can share this book.", android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            }.onFailure { error ->
+                android.widget.Toast.makeText(
+                    this@ReaderActivity,
+                    "Could not prepare this book to share: ${error.localizedMessage ?: "unknown error"}",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 

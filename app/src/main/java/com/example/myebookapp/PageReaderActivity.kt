@@ -799,6 +799,26 @@ private fun PageReaderScreen(
                 onSearch = if (textSource != null) ({ showSearch = true }) else null,
                 onOpenQuotes = if (book != null) ({ showQuotes = true }) else null,
                 onOpenBookmarks = if (book != null) ({ showBookmarks = true }) else null,
+                onShare = book?.let { shareBook ->
+                    {
+                        scope.launch {
+                            val prepared = withContext(Dispatchers.IO) {
+                                runCatching { FileOpener.prepareShareIntent(context, listOf(shareBook)) }
+                            }
+                            prepared.onSuccess { chooser ->
+                                runCatching { context.startActivity(chooser) }.onFailure {
+                                    Toast.makeText(context, "No app can share this book.", Toast.LENGTH_LONG).show()
+                                }
+                            }.onFailure { error ->
+                                Toast.makeText(
+                                    context,
+                                    "Could not prepare this book to share: ${error.localizedMessage ?: "unknown error"}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                },
                 speechState = if (canSpeak) speechState else null,
                 onToggleSpeech = if (canSpeak) ({ toggleSpeech() }) else null,
                 twoPage = twoPage,
@@ -1125,6 +1145,7 @@ private fun ReaderTopBar(
     speechState: TtsState?,
     onToggleSpeech: (() -> Unit)?,
     onOpenBookmarks: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
     twoPage: Boolean = false,
     onToggleTwoPage: (() -> Unit)? = null,
     orientation: ReaderOrientationMode = ReaderOrientationMode.AUTO,
@@ -1156,7 +1177,7 @@ private fun ReaderTopBar(
                 Icon(Icons.Filled.Search, contentDescription = "Find", tint = Color.White)
             }
         }
-        if (onOpenQuotes != null || onOpenBookmarks != null || onToggleTwoPage != null) {
+        if (onOpenQuotes != null || onOpenBookmarks != null || onShare != null || onToggleTwoPage != null) {
             Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = Color.White)
@@ -1174,6 +1195,13 @@ private fun ReaderTopBar(
                             text = { Text("Highlights") },
                             leadingIcon = { Text("❝", style = MaterialTheme.typography.titleMedium) },
                             onClick = { menuOpen = false; onOpenQuotes() }
+                        )
+                    }
+                    if (onShare != null) {
+                        DropdownMenuItem(
+                            text = { Text("Share") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+                            onClick = { menuOpen = false; onShare() }
                         )
                     }
                     if (onToggleTwoPage != null) {
