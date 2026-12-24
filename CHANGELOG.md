@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.0.4]
+### Fixed
+- **TXT-converted books keep steady text selection.** Converting a TXT file used `<br>` line breaks inside paragraphs, and Android WebView's selection misbehaves across `<br>` elements: selecting text could grab neighbouring parts and flash, while ordinary EPUBs were unaffected. Each TXT line is now its own block paragraph with the same spacing, so selection behaves like any other EPUB. Already-converted TXT books need to be removed and re-imported from the original file to be rebuilt in the new form.
+### Tests
+- New JVM test converts a multi-line TXT and checks the chapter uses paragraph blocks instead of `<br>`, plus source guardrails for the generated CSS; the 421-test Python suite passes.
+
 ## [2.0.3]
 ### Added
 - **Share from the reader.** The EPUB, PDF and comic reader menus now have a Share entry next to Bookmarks and Highlights. It prepares the file on disk as an attachment through the same share sheet as the library, so a book repaired with Fix text, Check book or another edit can be shared straight away with those fixes in it. After Check book fixes dead spine links, its dialog also offers Share directly.

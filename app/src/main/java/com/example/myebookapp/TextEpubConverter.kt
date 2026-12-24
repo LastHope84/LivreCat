@@ -161,9 +161,18 @@ object TextEpubConverter {
         val paragraphs = text.replace("\r\n", "\n").replace('\r', '\n')
             .split(Regex("\\n\\s*\\n+")).map { it.trim() }.filter { it.isNotEmpty() }
         return paragraphs.joinToString("\n") { paragraph ->
-            "<p>" + paragraph.lines().joinToString("<br/>") { line ->
-                xmlEscape(cleanXml(line.trim()))
-            } + "</p>"
+            val lines = paragraph.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            if (lines.size <= 1) {
+                "<p>" + xmlEscape(cleanXml(lines.firstOrNull().orEmpty())) + "</p>"
+            } else {
+                // One block per line instead of <br/>: WebView selection gets
+                // unreliable across line-break elements, which made selecting
+                // text in a converted TXT jump and flash.
+                lines.mapIndexed { index, line ->
+                    val cls = if (index == lines.lastIndex) " class=\"line end\"" else " class=\"line\""
+                    "<p$cls>" + xmlEscape(cleanXml(line)) + "</p>"
+                }.joinToString("\n")
+            }
         }
     }
 
@@ -576,6 +585,8 @@ ${chapter.bodyHtml}
 h1 { text-align: center; margin: 1.2em 0 1em; font-size: 1.5em; }
 h2 { margin: 1em 0 0.5em; }
 p { margin: 0 0 0.8em; text-align: justify; }
+p.line { margin: 0; text-align: start; }
+p.line.end { margin-bottom: 0.8em; }
 blockquote { margin: 0.8em 1.5em; font-style: italic; }
 table { border-collapse: collapse; margin: 0.8em 0; }
 td, th { border: 1px solid #999; padding: 4px 6px; }

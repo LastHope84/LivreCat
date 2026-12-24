@@ -34,6 +34,14 @@ class TextImportTest(unittest.TestCase):
         self.assertIn('internal fun buildEpub(', CONV)
         self.assertIn('jsoup', GRADLE)
 
+    def test_txt_line_breaks_do_not_use_br_elements(self):
+        # WebView text selection glitches across <br> elements; converted TXT
+        # lines are separate paragraph blocks instead.
+        self.assertNotIn('joinToString("<br/>") { line ->', CONV)
+        self.assertIn('"<p$cls>"', CONV)
+        self.assertIn('p.line { margin: 0; text-align: start; }', CONV)
+        self.assertIn('p.line.end { margin-bottom: 0.8em; }', CONV)
+
     def test_import_converts_text_formats_into_epub_entries(self):
         self.assertIn('if (TextEpubConverter.supports(extension)) {', IMPORT)
         self.assertIn('val converted = TextEpubConverter.convert(context, uri, name)', IMPORT)
@@ -44,7 +52,8 @@ class TextImportTest(unittest.TestCase):
     def test_kotlin_conversion_tests_exist(self):
         unit = (ROOT / 'app/src/test/java/com/example/myebookapp/TextEpubConverterTest.kt').read_text()
         for name in ('txtBecomesEpubWithChaptersAndEscapedText', 'htmlIsCleanedAndSplitIntoChapters',
-                     'fb2CarriesMetadataChaptersAndCover', 'supportsTheTextFormats'):
+                     'fb2CarriesMetadataChaptersAndCover', 'supportsTheTextFormats',
+                     'txtLineBreaksUseParagraphBlocksNotBrElements'):
             self.assertIn(name, unit)
         office = (ROOT / 'app/src/test/java/com/example/myebookapp/OfficeEpubConverterTest.kt').read_text()
         for name in ('docxKeepsMetadataHeadingsFormattingTableAndImage',

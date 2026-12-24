@@ -49,6 +49,24 @@ class TextEpubConverterTest {
         }
     }
 
+    @Test fun txtLineBreaksUseParagraphBlocksNotBrElements() {
+        // WebView selection glitches across <br>; converted TXT keeps each line
+        // as its own block so selecting text stays steady.
+        val text = "CHAPTER 1\n\nFirst line here.\nSecond line here.\n\nSecond paragraph."
+        val epub = TextEpubConverter.convertTxt(text.toByteArray(Charsets.UTF_8), "lines.txt")
+        withEpub(epub) { zip ->
+            val raw = zip.getInputStream(zip.getEntry("OEBPS/chapter1.xhtml")).readBytes().toString(Charsets.UTF_8)
+            assertTrue(!raw.contains("<br"))
+            assertTrue(raw.contains("<p class=\"line\">First line here.</p>"))
+            assertTrue(raw.contains("<p class=\"line end\">Second line here.</p>"))
+            assertTrue(raw.contains("<p>Second paragraph.</p>"))
+            val all = texts(zip, "OEBPS/chapter1.xhtml")
+            assertTrue(all.contains("First line here."))
+            assertTrue(all.contains("Second line here."))
+            assertTrue(all.contains("Second paragraph."))
+        }
+    }
+
     @Test fun htmlIsCleanedAndSplitIntoChapters() {
         val html = """<html lang="it"><head><title>My Page</title><meta name="author" content="Jane Doe"></head>
 <body><h1>One</h1><p>Hello <b>bold</b><br>line &nbsp; end</p><script>bad()</script><img src="x.png">
