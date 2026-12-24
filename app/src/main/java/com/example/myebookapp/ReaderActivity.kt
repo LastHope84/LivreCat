@@ -1,5 +1,8 @@
 package com.example.myebookapp
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.Uri
@@ -92,6 +95,7 @@ class ReaderActivity : FragmentActivity() {
         private const val MENU_TRANSLATE_ID = 9002
         private const val MENU_QUOTE_ID = 9003
         private const val MENU_FIX_TEXT_ID = 9004
+        private const val MENU_COPY_ID = 9005
 
         // Readium calls pagination after the resource is ready, but images/fonts can
         // still change its layout. An uncertain rendering must not finish the book.
@@ -911,6 +915,8 @@ class ReaderActivity : FragmentActivity() {
 
         val selectionCallback = object : ActionMode.Callback {
             override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+                cachedSelectionText = ""
+                cachedSelectionHref = null
                 // Android dismisses the action mode as soon as an item is
                 // tapped, taking the WebView selection with it. Keep a copy
                 // while the selection is certainly still there.
@@ -926,13 +932,14 @@ class ReaderActivity : FragmentActivity() {
                         }
                     }
                 }
-                menu.add(0, MENU_DEFINE_ID, 0, "Define")
-                menu.add(0, MENU_QUOTE_ID, 1, "Highlight")
-                if (ThemePrefs.isAdvancedBookEditingEnabled(this@ReaderActivity)) {
-                    menu.add(0, MENU_FIX_TEXT_ID, 3, "Fix text…")
-                }
+                menu.add(0, MENU_COPY_ID, 0, "Copy")
+                menu.add(0, MENU_DEFINE_ID, 1, "Define")
+                menu.add(0, MENU_QUOTE_ID, 2, "Highlight")
                 if (ThemePrefs.isOfflineTranslationEnabled(this@ReaderActivity) && TranslationRuntime.isAvailable()) {
-                    menu.add(0, MENU_TRANSLATE_ID, 2, "Translate offline")
+                    menu.add(0, MENU_TRANSLATE_ID, 3, "Translate offline")
+                }
+                if (ThemePrefs.isAdvancedBookEditingEnabled(this@ReaderActivity)) {
+                    menu.add(0, MENU_FIX_TEXT_ID, 4, "Fix text…")
                 }
                 return true
             }
@@ -944,6 +951,10 @@ class ReaderActivity : FragmentActivity() {
             }
 
             override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+                if (item.itemId == MENU_COPY_ID) {
+                    copySelection(mode)
+                    return true
+                }
                 if (item.itemId == MENU_DEFINE_ID) {
                     lookupSelectedWord()
                     mode.finish()
@@ -1435,6 +1446,35 @@ class ReaderActivity : FragmentActivity() {
             nav?.clearSelection()
             if (!ThemePrefs.isOfflineTranslationEnabled(this@ReaderActivity) || !TranslationRuntime.isAvailable()) return@launch
             ReaderTranslationDialog(this@ReaderActivity, forceDark = settings.pageTheme.isDarkChrome).show(selected)
+        }
+    }
+
+    private fun copySelection(mode: ActionMode) {
+        lifecycleScope.launch {
+            val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
+            val fresh = try {
+                nav?.currentSelection()?.locator?.text?.highlight?.trim()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            } finally {
+                mode.finish()
+            }
+            // The live selection can disappear with the action mode; the copy
+            // taken when the menu opened is the fallback.
+            val text = fresh?.takeIf { it.isNotBlank() }
+                ?: cachedSelectionText.trim().takeIf { it.isNotBlank() }
+            if (text == null) {
+                android.widget.Toast.makeText(
+                    this@ReaderActivity, "Could not read the selected text.", android.widget.Toast.LENGTH_SHORT
+                ).show()
+                return@launch
+            }
+            nav?.clearSelection()
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Selected text", text))
+            android.widget.Toast.makeText(this@ReaderActivity, "Copied", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 

@@ -86,6 +86,24 @@ class ReaderMenuTest(unittest.TestCase):
         self.assertIn('Text("Highlights")', PAGE)
 
 
+class SelectionCopyTest(unittest.TestCase):
+    def test_the_epub_selection_menu_offers_copy(self):
+        self.assertIn('private const val MENU_COPY_ID = 9005', READER)
+        self.assertIn('menu.add(0, MENU_COPY_ID, 0, "Copy")', READER)
+        self.assertIn('if (item.itemId == MENU_COPY_ID)', READER)
+        self.assertIn('copySelection(mode)', READER)
+        self.assertIn('ClipData.newPlainText("Selected text", text)', READER)
+        self.assertIn('"Copied"', READER)
+
+    def test_copy_keeps_the_selection_until_it_is_written(self):
+        body = READER[READER.index('private fun copySelection('):]
+        body = body[:body.index('private fun lookupSelectedWord(')]
+        self.assertIn('nav?.currentSelection()?.locator?.text?.highlight?.trim()', body)
+        self.assertIn('cachedSelectionText.trim()', body)
+        self.assertIn('nav?.clearSelection()', body)
+        self.assertNotIn('nav?.clearSelection()\n            val clipboard', body.split('if (text == null)')[0])
+
+
 class PageSliderTest(unittest.TestCase):
     """A tap on the track turns one page; only a drag seeks."""
 
@@ -154,6 +172,11 @@ class GuideMatchesAppTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn('Edit file', text)
                 self.assertIn('Orientation', text)
+
+    def test_both_guides_mention_copy_in_the_selection_menu(self):
+        for name, text in (('guide', self.GUIDE), ('in-app', self.IN_APP)):
+            with self.subTest(name):
+                self.assertIn('choose Copy in the selection menu', text)
 
 
 class SortMenuTest(unittest.TestCase):

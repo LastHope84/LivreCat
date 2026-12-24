@@ -4,10 +4,12 @@ Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
 ## [2.0.1]
+### Added
+- **Copy selected text in the EPUB reader.** The EPUB selection menu now offers Copy alongside Define and Highlight, putting the selected passage on the clipboard and showing a short "Copied" confirmation. The PDF reader already had it.
 ### Fixed
 - **Removing a folder or subfolder removes everything inside it, including overlapping roots.** Previously a book was deleted only when the root that first discovered it was the one being removed, so with both a parent folder and a subfolder added, removing the parent could leave books from the subfolder behind, and removing the subfolder could report 0 entries. Removal now walks the folder tree, collects every document ID inside it, and deletes every matching library entry whatever root added it. Saved roots inside the removed folder are removed too, and any still-saved parent root is told to skip the removed folder so a later Rescan Folders does not bring it back until Include again. Source ebook files are still never touched, and progress/edits for removed entries are still lost as before.
 ### Tests
-- New JVM tests for document-ID folder containment (path-style, storage root and opaque IDs) plus source guardrails for tree-walking removal, URI deletion and ancestor skip state; the 413-test Python suite passes.
+- New JVM tests for document-ID folder containment (path-style, storage root and opaque IDs) plus source guardrails for tree-walking removal, URI deletion and ancestor skip state; the 416-test Python suite passes.
 ## [2.0.0]
 ### Stable release
 - **LivreCat 2.0.0**, the first stable release after on-device testing of the 1.37.x line. Everything below is stable and included; the 1.37 changelog entries keep the details.
