@@ -273,6 +273,7 @@ object BackupRestore {
         put("readingStatus", readingStatus)
         put("scanRootUri", scanRootUri ?: JSONObject.NULL)
         put("scanParentId", scanParentId ?: JSONObject.NULL)
+        put("sourceFormat", sourceFormat ?: JSONObject.NULL)
     }
 
     private fun JSONObject.toBook(): BookEntity? {
@@ -309,7 +310,8 @@ object BackupRestore {
             isFavorite = optBoolean("isFavorite", false),
             readingStatus = status,
             scanRootUri = optStringOrNull("scanRootUri"),
-            scanParentId = optStringOrNull("scanParentId")
+            scanParentId = optStringOrNull("scanParentId"),
+            sourceFormat = optStringOrNull("sourceFormat")?.uppercase()?.takeIf { it.isNotBlank() }
         )
     }
 

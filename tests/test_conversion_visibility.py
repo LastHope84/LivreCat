@@ -49,7 +49,7 @@ class VisibilityTests(unittest.TestCase):
         args = dict(showConvertedOriginals=int(show), q='shared*', status='READING',
                     shelfId=1, sort='title', reverse=0, byAuthor=0,
                     series='shared series', publisher='publisher',
-                    format=None, tag=None, author='author')
+                    format=None, tag=None, author='author', sourceFormat='TXT')
         if name == 'smartPaged':
             args['q'] = 'shared'
         args.update(kwargs)
@@ -82,7 +82,9 @@ class VisibilityTests(unittest.TestCase):
                     self.assertEqual((0,), hidden[0]); self.assertEqual((0,), shown[0])
                 elif name in ('formatPaged', 'searchFormatPaged', 'getFormatIds', 'searchFormatIds',
                               'unshelvedPaged', 'searchUnshelvedPaged', 'getUnshelvedIds',
-                              'searchUnshelvedIds'):
+                              'searchUnshelvedIds', 'observeSourceFormatCounts',
+                              'sourceFormatPaged', 'searchSourceFormatPaged', 'getSourceFormatIds',
+                              'searchSourceFormatIds'):
                     self.assertEqual([], hidden); self.assertEqual([], shown)
                 elif name in ('seriesCounts', 'publisherCounts', 'authorCounts'):
                     # Grouped rows: the name column comes first, so compare the counts.

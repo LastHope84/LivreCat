@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.0.5]
+### Added
+- **Format shelves for the new file types.** Books converted on import from TXT, HTML, FB2, DOC, DOCX, RTF or ODT now remember their original format and get their own shelf under Formats (TXT, HTML, FB2, DOC, DOCX, RTF, ODT) as soon as one is in the library; empty shelves stay hidden. They remain ordinary EPUBs and still appear under EPUB too, and the shelves sort, search, count and support the A–Z rail like the others. Books converted before this build have no recorded source format, so remove and re-import their original files to place them. Backup/restore and Split book keep the source format.
+### Tests
+- New SQLite and source-level tests cover the source-format column and 14→15 migration, grouped counts, shelf/search/rail queries, import tracking, backup/split preservation and guide wording; the 429-test Python suite passes.
+
 ## [2.0.4]
 ### Fixed
 - **TXT-converted books keep steady text selection.** Converting a TXT file used `<br>` line breaks inside paragraphs, and Android WebView's selection misbehaves across `<br>` elements: selecting text could grab neighbouring parts and flash, while ordinary EPUBs were unaffected. Each TXT line is now its own block paragraph with the same spacing, so selection behaves like any other EPUB. Already-converted TXT books need to be removed and re-imported from the original file to be rebuilt in the new form.

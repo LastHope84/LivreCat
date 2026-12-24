@@ -47,10 +47,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class LibraryTab(val title: String) {
+enum class LibraryTab(val title: String, val sourceFormat: String? = null) {
     ALL("All Books"), RECENT("Recent"), FAV("Favorites"), READING("Reading"),
     TBR("To Read"), DONE("Finished"), CONV("To Convert"),
-    EPUB("EPUB"), COMICS("Comics (CBR/CBZ)"), PDFS("PDF"), UNFILED("Not in a custom shelf")
+    EPUB("EPUB"), COMICS("Comics (CBR/CBZ)"), PDFS("PDF"),
+    TXT("TXT", "TXT"), HTML("HTML", "HTML"), FB2("FB2", "FB2"),
+    DOC("DOC", "DOC"), DOCX("DOCX", "DOCX"), RTF("RTF", "RTF"), ODT("ODT", "ODT"),
+    UNFILED("Not in a custom shelf")
 }
 data class PendingConvertTarget(val uri: Uri, val fileName: String, val existingBookId: Long? = null)
 data class ConversionFailure(val book: BookEntity, val reason: String)
@@ -262,6 +265,9 @@ val toConv by remember(showConvertedOriginals) { dao.observeToConvertCount(showC
 val epubCount by remember(showConvertedOriginals) { dao.observeFormatCount(listOf("EPUB"), showConvertedOriginals) }.collectAsState(0)
 val comicsCount by remember(showConvertedOriginals) { dao.observeFormatCount(listOf("CBZ", "CBR"), showConvertedOriginals) }.collectAsState(0)
 val pdfCount by remember(showConvertedOriginals) { dao.observeFormatCount(listOf("PDF"), showConvertedOriginals) }.collectAsState(0)
+val sourceFormatCounts by remember(showConvertedOriginals) {
+    dao.observeSourceFormatCounts(showConvertedOriginals)
+}.collectAsState(initial = emptyList<SourceFormatCount>())
 val unshelvedCount by remember(showConvertedOriginals) { dao.observeUnshelvedCount(showConvertedOriginals) }.collectAsState(0)
 val recentCount by remember(showConvertedOriginals) { dao.observeRecentCount(showConvertedOriginals) }.collectAsState(0)
 val favoriteCount by remember(showConvertedOriginals) { dao.observeFavoriteCount(showConvertedOriginals) }.collectAsState(0)
@@ -514,6 +520,10 @@ suspend fun idsOnShelf(tab: LibraryTab, custom: Long?, f: String?): List<Long> {
             val formats = listOf("PDF")
             if (f == null) dao.getFormatIds(formats, showConvertedOriginals) else dao.searchFormatIds(f, formats, showConvertedOriginals)
         }
+        tab.sourceFormat != null -> {
+            val source = tab.sourceFormat ?: ""
+            if (f == null) dao.getSourceFormatIds(source, showConvertedOriginals) else dao.searchSourceFormatIds(f, source, showConvertedOriginals)
+        }
         tab == LibraryTab.UNFILED -> if (f == null) dao.getUnshelvedIds(showConvertedOriginals) else dao.searchUnshelvedIds(f, showConvertedOriginals)
         else -> if (f == null) dao.getToConvertIds(showConvertedOriginals) else dao.searchToConvertIds(f, showConvertedOriginals)
     }
@@ -531,6 +541,7 @@ suspend fun initialCountsOnShelf(tab: LibraryTab, custom: Long?, byAuthor: Boole
         tab == LibraryTab.EPUB -> dao.initialCountsFormat(listOf("EPUB"), byAuthor, showConvertedOriginals)
         tab == LibraryTab.COMICS -> dao.initialCountsFormat(listOf("CBZ", "CBR"), byAuthor, showConvertedOriginals)
         tab == LibraryTab.PDFS -> dao.initialCountsFormat(listOf("PDF"), byAuthor, showConvertedOriginals)
+        tab.sourceFormat != null -> dao.initialCountsSourceFormat(tab.sourceFormat ?: "", byAuthor, showConvertedOriginals)
         tab == LibraryTab.UNFILED -> dao.initialCountsUnshelved(byAuthor, showConvertedOriginals)
         tab == LibraryTab.RECENT -> emptyList()
         else -> dao.initialCountsToConvert(byAuthor, showConvertedOriginals)
@@ -809,6 +820,11 @@ LibraryTab.EPUB -> { val formats = listOf("EPUB"); if (f == null) dao.formatPage
 LibraryTab.COMICS -> { val formats = listOf("CBZ", "CBR"); if (f == null) dao.formatPaged(formats, showConvertedOriginals, sortMode, sortReversed) else dao.searchFormatPaged(f, formats, showConvertedOriginals, sortMode, sortReversed) }
 LibraryTab.PDFS -> { val formats = listOf("PDF"); if (f == null) dao.formatPaged(formats, showConvertedOriginals, sortMode, sortReversed) else dao.searchFormatPaged(f, formats, showConvertedOriginals, sortMode, sortReversed) }
 LibraryTab.UNFILED -> if (f == null) dao.unshelvedPaged(showConvertedOriginals, sortMode, sortReversed) else dao.searchUnshelvedPaged(f, showConvertedOriginals, sortMode, sortReversed)
+else -> {
+    val source = tab.sourceFormat ?: ""
+    if (f == null) dao.sourceFormatPaged(source, showConvertedOriginals, sortMode, sortReversed)
+    else dao.searchSourceFormatPaged(f, source, showConvertedOriginals, sortMode, sortReversed)
+}
 }
 }
 pager.flow.cachedIn(scp)
@@ -830,6 +846,7 @@ fun tabCount(t: LibraryTab): Int = when (t) {
     LibraryTab.TBR -> toReadCount; LibraryTab.DONE -> finishedCount
     LibraryTab.CONV -> toConv; LibraryTab.EPUB -> epubCount; LibraryTab.COMICS -> comicsCount
     LibraryTab.PDFS -> pdfCount; LibraryTab.UNFILED -> unshelvedCount
+    else -> sourceFormatCounts.firstOrNull { it.sourceFormat == t.sourceFormat }?.bookCount ?: 0
 }
 fun selectTab(t: LibraryTab) {
     cancelSelectAll(); selectedCustomId = null; activeSmartId = null; tab = t
@@ -921,8 +938,11 @@ if (statusExpanded) listOf(LibraryTab.READING, LibraryTab.TBR, LibraryTab.DONE).
 
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
 DrawerSectionHeader("Formats", formatsExpanded) { formatsExpanded = !formatsExpanded }
-if (formatsExpanded) listOf(LibraryTab.EPUB, LibraryTab.PDFS, LibraryTab.COMICS, LibraryTab.CONV).forEach { t ->
-    DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t) { selectTab(t) }
+if (formatsExpanded) {
+    val sourceTabs = LibraryTab.entries.filter { it.sourceFormat != null && tabCount(it) > 0 }
+    (listOf(LibraryTab.EPUB, LibraryTab.PDFS, LibraryTab.COMICS) + sourceTabs + listOf(LibraryTab.CONV)).forEach { t ->
+        DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t) { selectTab(t) }
+    }
 }
 
 Spacer(Modifier.height(8.dp)); HorizontalDivider()

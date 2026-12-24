@@ -331,7 +331,8 @@ object ExternalImport {
                 metadataExtracted = true,
                 series = meta.series,
                 seriesIndex = meta.seriesIndex,
-                tags = meta.tags
+                tags = meta.tags,
+                sourceFormat = sourceFormatFor(extension)
             )
             val dao = AppDatabase.getInstance(context).bookDao()
             dao.clearRemoved(entry.uriString)
@@ -441,6 +442,13 @@ object ExternalImport {
         } finally {
             runCatching { temp.delete() }
         }
+    }
+
+    /** The shelf a converted import belongs to: TXT, HTML, FB2, DOC, DOCX, RTF or ODT. */
+    private fun sourceFormatFor(extension: String): String = when (extension.lowercase(Locale.ROOT)) {
+        "txt", "text" -> "TXT"
+        "html", "htm", "xhtml" -> "HTML"
+        else -> extension.uppercase(Locale.ROOT)
     }
 
     private fun basicMeta(name: String) = EpubMetadata(
