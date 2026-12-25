@@ -66,7 +66,7 @@ internal fun WelcomeTutorialDialog(
                         Spacer(Modifier.height(12.dp))
                         Text("Add your books", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Add Folder scans a folder and its subfolders for EPUBs, PDFs and comics. Add File copies one or more files in; TXT, HTML, FB2, Word, RTF and ODT files become EPUBs automatically.",
+                            "Add Folder scans a folder and its subfolders for EPUBs, PDFs and comics. Add File copies one or more files in; TXT, HTML, FB2, Word, RTF and ODT files become EPUBs automatically. To write a new book yourself, open the library menu; Create a new EPUB is under Add & scan.",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Spacer(Modifier.height(10.dp))

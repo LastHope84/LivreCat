@@ -350,7 +350,7 @@ var statusExpanded by rememberSaveable { mutableStateOf(false) }
 var formatsExpanded by rememberSaveable { mutableStateOf(true) }
 var customExpanded by rememberSaveable { mutableStateOf(true) }
 var browseExpanded by rememberSaveable { mutableStateOf(false) }
-var addExpanded by rememberSaveable { mutableStateOf(false) }
+var addExpanded by rememberSaveable { mutableStateOf(true) }
 var listMode by remember { mutableStateOf(ThemePrefs.getLibraryView(ctx) == "list") }
 var bulkSaving by remember { mutableStateOf(false) }
 var selectingAll by remember { mutableStateOf(false) }

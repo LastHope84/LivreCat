@@ -196,7 +196,7 @@ Edits and cover changes are saved in this app's library. The original ebook is n
 ## Create a new EPUB
 
 ### Writing a book
-Open the library menu, under **Add & scan**, and tap **Create a new EPUB**. Enter a title, author and language (for example `en` or `it`), choose a cover if you like, and add chapters with **+ Add chapter**; use ↑ and ↓ to reorder them or **Remove** to take one out. Write plain text with a blank line between paragraphs; `**bold**`, `*italic*`, `# heading`, `> quote`, `- list`, `1. numbered list` and `[link](https://…)` are recognised. The Stylesheet section starts with a readable CSS you can edit before saving with **Edit CSS**, or reset; the same CSS can be changed later from the reader's **Edit file** menu, under **Stylesheets**. Save builds a real EPUB, adds it to the library and saves a copy in Downloads/MyEbookApp. It is an ordinary EPUB for reading, editing, sharing and backups.
+Open the library menu, under **Add & scan** (expanded by default), and tap **Create a new EPUB**. Enter a title, author and language (for example `en` or `it`), choose a cover if you like, and add chapters with **+ Add chapter**; use ↑ and ↓ to reorder them or **Remove** to take one out. Write plain text with a blank line between paragraphs; `**bold**`, `*italic*`, `# heading`, `> quote`, `- list`, `1. numbered list` and `[link](https://…)` are recognised. The Stylesheet section starts with a readable CSS you can edit before saving with **Edit CSS**, or reset; the same CSS can be changed later from the reader's **Edit file** menu, under **Stylesheets**. Save builds a real EPUB, adds it to the library and saves a copy in Downloads/MyEbookApp. It is an ordinary EPUB for reading, editing, sharing and backups.
 
 ## Article to EPUB
 

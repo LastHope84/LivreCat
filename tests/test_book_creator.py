@@ -40,6 +40,9 @@ class BookCreatorWiringTest(unittest.TestCase):
         self.assertIn('Text("Create a new EPUB")', MAIN)
         self.assertIn('if (showCreateBook) CreateBookDialog(', MAIN)
         self.assertIn('showCreateBook = false', MAIN)
+        # Add & scan must be visible without hunting for a collapsed heading.
+        self.assertIn('var addExpanded by rememberSaveable { mutableStateOf(true) }', MAIN)
+        self.assertIn('DrawerSectionHeader("Add & scan", addExpanded)', MAIN)
 
     def test_guides_and_readme_describe_create_a_new_epub(self):
         for text in (GUIDE, DOC):
