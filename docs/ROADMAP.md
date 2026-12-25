@@ -62,6 +62,7 @@ shelves, repeat-ZIP reuse, Settings swipe-back and the slim maintenance buttons.
 Tagged `v2.0.8`, published on GitHub and the server mirror with `update.json`.
 
 ### v2.1 — small additions agreed 2026-12-22 (after v2.0.8 is stable)
+Implemented in 2.1.0 and in testing via the `v2.1.0-experimental` build; v2.0.8 remains the stable release until Rhea has tried it on the phone.
 - **Create a new EPUB.** A blank/pasted-text book editor: choose title, author,
   language, cover and chapters, write and format text, reorder/remove chapters,
   style with the existing stylesheet tools, save into the library as a real
