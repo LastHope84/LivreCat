@@ -51,8 +51,8 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
   plain readable baseline and links it into every chapter.
 - **Chapters**: see the spine as the reader meets it, remove a document, reorder the book.
 - **Metadata and covers** written into the EPUB, so the corrected file is the one you keep.
-- **Create a new EPUB**: write chapters in a small Markdown-like editor, pick a cover and language, tweak the stylesheet before saving, and add a real EPUB to the library.
-- **Article → EPUB** (off by default): paste or share a link to a Wikipedia/Wikivoyage/Wikibooks/Wikisource page, an ordinary article or recipe, or an RSS/Atom feed, and save it as an offline EPUB with images; local declarative site recipes and feed deduplication. No crawling, login or paywall bypass, and no network activity while switched off.
+- **Create a new EPUB**: under **New & import → New EPUB file**, write chapters in a small Markdown-like editor, pick a cover and language, tweak the stylesheet before saving, and add a real EPUB to the library.
+- **Article → EPUB** (off by default): under **New & import**, **Article import** takes a Wikipedia/Wikivoyage/Wikibooks/Wikisource page or ordinary article/recipe, and **RSS feed** takes a feed; both save offline EPUBs with images, with local declarative site recipes and feed deduplication. No crawling, login or paywall bypass, and no network activity while switched off.
 
 ### Library
 

@@ -305,6 +305,7 @@ var tipSeen by remember { mutableStateOf(ThemePrefs.hasSeenLibraryTip(ctx)) }
 var showCreateBook by remember { mutableStateOf(false) }
 var showArticleToEpub by remember { mutableStateOf(false) }
 var articleInitialUrl by remember { mutableStateOf("") }
+var articleMode by remember { mutableStateOf(ArticleInputMode.AUTO) }
 var articleToEpubEnabled by remember { mutableStateOf(ThemePrefs.isArticleToEpubEnabled(ctx)) }
 LaunchedEffect(MainActivity.pendingArticleUrl) {
     val pending = MainActivity.pendingArticleUrl
@@ -312,6 +313,7 @@ LaunchedEffect(MainActivity.pendingArticleUrl) {
         MainActivity.pendingArticleUrl = null
         if (ThemePrefs.isArticleToEpubEnabled(ctx)) {
             articleInitialUrl = pending
+            articleMode = ArticleInputMode.AUTO
             showArticleToEpub = true
         }
     }
@@ -351,6 +353,7 @@ var formatsExpanded by rememberSaveable { mutableStateOf(true) }
 var customExpanded by rememberSaveable { mutableStateOf(true) }
 var browseExpanded by rememberSaveable { mutableStateOf(false) }
 var addExpanded by rememberSaveable { mutableStateOf(true) }
+var newExpanded by rememberSaveable { mutableStateOf(true) }
 var listMode by remember { mutableStateOf(ThemePrefs.getLibraryView(ctx) == "list") }
 var bulkSaving by remember { mutableStateOf(false) }
 var selectingAll by remember { mutableStateOf(false) }
@@ -1006,13 +1009,20 @@ if (smartExpanded) {
     }
     DrawerAction("All bookmarks (${allBookmarks.size})") { scp.launch { drw.close() }; showAllBookmarks = true }
 }
-Spacer(Modifier.height(8.dp)); HorizontalDivider(); Spacer(Modifier.height(8.dp))
+Spacer(Modifier.height(8.dp)); HorizontalDivider()
+DrawerSectionHeader("New & import", newExpanded) { newExpanded = !newExpanded }
+if (newExpanded) {
+    NavigationDrawerItem(label={Text("New EPUB file")}, selected=false, onClick={scp.launch{drw.close()}; showCreateBook=true})
+    if (articleToEpubEnabled) {
+        NavigationDrawerItem(label={Text("Article import")}, selected=false, onClick={scp.launch{drw.close()}; articleInitialUrl=""; articleMode=ArticleInputMode.ARTICLE; showArticleToEpub=true})
+        NavigationDrawerItem(label={Text("RSS feed")}, selected=false, onClick={scp.launch{drw.close()}; articleInitialUrl=""; articleMode=ArticleInputMode.FEED; showArticleToEpub=true})
+    }
+}
+Spacer(Modifier.height(8.dp)); HorizontalDivider()
 DrawerSectionHeader("Add & scan", addExpanded) { addExpanded = !addExpanded }
 if (addExpanded) {
     NavigationDrawerItem(label={Text("Add folder")}, selected=false, onClick={scp.launch{drw.close()}; folderP.launch(null)})
     NavigationDrawerItem(label={Text("Add file")}, selected=false, onClick={scp.launch{drw.close()}; fileP.launch(arrayOf("*/*"))})
-    NavigationDrawerItem(label={Text("Create a new EPUB")}, selected=false, onClick={scp.launch{drw.close()}; showCreateBook=true})
-    if (articleToEpubEnabled) NavigationDrawerItem(label={Text("Article to EPUB")}, selected=false, onClick={scp.launch{drw.close()}; articleInitialUrl=""; showArticleToEpub=true})
     NavigationDrawerItem(label={Text("Manage folders")}, selected=false, onClick={scp.launch{drw.close()}; showFolders=true})
     if (folders.isNotEmpty()) NavigationDrawerItem(label={Text("Rescan folders")}, selected=false, onClick={scp.launch{drw.close()}; requestScan("rescan")})
 }
@@ -1300,10 +1310,12 @@ if (showCreateBook) CreateBookDialog(
 )
 if (showArticleToEpub) ArticleToEpubDialog(
     initialUrl = articleInitialUrl,
-    onDismiss = { showArticleToEpub = false; articleInitialUrl = "" },
+    mode = articleMode,
+    onDismiss = { showArticleToEpub = false; articleInitialUrl = ""; articleMode = ArticleInputMode.AUTO },
     onCreated = { created, warning ->
         showArticleToEpub = false
         articleInitialUrl = ""
+        articleMode = ArticleInputMode.AUTO
         selectedCustomId = null
         activeSmartId = null
         tab = LibraryTab.ALL

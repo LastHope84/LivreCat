@@ -29,7 +29,12 @@ class ArticleToEpubTest(unittest.TestCase):
         self.assertIn('ThemePrefs.saveArticleToEpubEnabled(context, it)', SETTINGS)
         self.assertIn('onArticleToEpubChange(articleToEpub)', SETTINGS)
         # The menu entry only exists while the preference is on.
-        self.assertIn('if (articleToEpubEnabled) NavigationDrawerItem(label={Text("Article to EPUB")}', MAIN)
+        self.assertIn('DrawerSectionHeader("New & import", newExpanded)', MAIN)
+        self.assertIn('if (articleToEpubEnabled) {', MAIN)
+        self.assertIn('NavigationDrawerItem(label={Text("Article import")}', MAIN)
+        self.assertIn('NavigationDrawerItem(label={Text("RSS feed")}', MAIN)
+        self.assertIn('articleMode=ArticleInputMode.ARTICLE', MAIN)
+        self.assertIn('articleMode=ArticleInputMode.FEED', MAIN)
         self.assertIn('var articleToEpubEnabled by remember { mutableStateOf(ThemePrefs.isArticleToEpubEnabled(ctx)) }', MAIN)
         self.assertIn('{ articleToEpubEnabled = it }', MAIN)
 
@@ -37,6 +42,13 @@ class ArticleToEpubTest(unittest.TestCase):
         # No automatic fetch in a LaunchedEffect, and no polling/background service.
         self.assertNotRegex(DIALOG, r'LaunchedEffect[^\n]*\{[^}]*ArticleFetcher')
         self.assertIn('Button(enabled = !loading && !saving, onClick = { probeUrl() })', DIALOG)
+        self.assertIn('internal enum class ArticleInputMode { AUTO, ARTICLE, FEED }', DIALOG)
+        self.assertIn('ArticleInputMode.FEED -> "RSS feed"', DIALOG)
+        self.assertIn('ArticleInputMode.ARTICLE -> "Article import"', DIALOG)
+        self.assertIn('That link is a web page, not an RSS or Atom feed', DIALOG)
+        self.assertIn('That link is an RSS or Atom feed', DIALOG)
+        self.assertIn('mode == ArticleInputMode.FEED -> "Fetch feed"', DIALOG)
+        self.assertIn('if (mode != ArticleInputMode.FEED) {', DIALOG)
         self.assertIn('onClick = { saveFeed() }', DIALOG)
         self.assertIn('onClick = { savePage() }', DIALOG)
         for banned in ('WorkManager', 'AlarmManager', 'JobScheduler', 'setInexactRepeating', 'TimerTask'):
@@ -164,7 +176,8 @@ class ArticleToEpubTest(unittest.TestCase):
         self.assertIn('Added $added to your library.', MAIN)
 
     def test_dialog_preview_and_feedback(self):
-        self.assertIn('if (loading) "Fetching…" else "Fetch link"', DIALOG)
+        self.assertIn('loading -> "Fetching…"', DIALOG)
+        self.assertIn('mode == ArticleInputMode.FEED -> "Fetch feed"', DIALOG)
         self.assertIn('status = "Fetching article ${index + 1} of ${items.size}…"', DIALOG)
         self.assertIn('Add to library', DIALOG)
         self.assertIn('Clear preview', DIALOG)
@@ -177,7 +190,7 @@ class ArticleToEpubTest(unittest.TestCase):
 
     def test_guides_and_docs_cover_the_feature(self):
         for text in (
-            'Article → EPUB', 'Enable Article → EPUB', 'Wikipedia', 'Wikivoyage',
+            'Article → EPUB', 'Enable Article → EPUB', 'Article import', 'RSS feed', 'Wikipedia', 'Wikivoyage',
             'Wikisource', 'RSS', 'Atom', 'Site recipes',
             '1 to 20', 'one book', 'separate books', 'no crawling', 'paywall',
             'off by default', 'no network'
@@ -186,8 +199,12 @@ class ArticleToEpubTest(unittest.TestCase):
             self.assertIn(text.lower(), combined, text)
         self.assertIn('## Article to EPUB', DOC)
         self.assertIn('### Turning it on', DOC)
+        self.assertIn('New & import → Article import', DOC)
+        self.assertIn('New & import → RSS feed', DOC)
+        self.assertIn('under **New & import** (expanded by default), and tap **New EPUB file**', DOC)
         self.assertIn('### Site recipes', DOC)
-        self.assertIn('Article to EPUB', GUIDE)
+        self.assertIn('Article import and RSS feed', GUIDE)
+        self.assertIn('New & import', GUIDE)
         self.assertIn('Enable Article → EPUB', GUIDE)
         self.assertIn('**Article → EPUB** (off by default)', README)
         self.assertIn('## [2.1.0]', CHANGELOG)

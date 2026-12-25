@@ -45,6 +45,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Which kind of link the Article → EPUB screen was opened for. */
+internal enum class ArticleInputMode { AUTO, ARTICLE, FEED }
+
 /**
  * Article → EPUB: paste one link (or share it into LivreCat) and fetch that
  * page or feed as a book. Opt-in in Settings; while it is off nothing here is
@@ -53,11 +56,26 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ArticleToEpubDialog(
     initialUrl: String = "",
+    mode: ArticleInputMode = ArticleInputMode.AUTO,
     onDismiss: () -> Unit,
     onCreated: (List<BookEntity>, String?) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val dialogTitle = when (mode) {
+        ArticleInputMode.FEED -> "RSS feed"
+        ArticleInputMode.ARTICLE -> "Article import"
+        ArticleInputMode.AUTO -> "Article to EPUB"
+    }
+    val introText = when (mode) {
+        ArticleInputMode.FEED ->
+            "Paste an RSS or Atom feed link. LivreCat reads the feed and lets you fetch its latest articles as one book or separate books, saved to read offline."
+        ArticleInputMode.ARTICLE ->
+            "Paste a link to a Wikipedia page, an article or a recipe page. Only the address you ask for is fetched, and the result is saved as a book you can read offline."
+        ArticleInputMode.AUTO ->
+            "Paste a link to a Wikipedia page, an article, a recipe page or an RSS/Atom feed. " +
+                "Only the address you ask for is fetched, and the result is saved as a book you can read offline."
+    }
     var url by remember { mutableStateOf(initialUrl) }
     var recipes by remember { mutableStateOf(ArticleRecipeStore.load(context)) }
     var loading by remember { mutableStateOf(false) }
@@ -97,8 +115,20 @@ internal fun ArticleToEpubDialog(
             status = null
             result.onSuccess { probed ->
                 when (probed) {
-                    is ArticleProbe.Page -> page = probed.book
-                    is ArticleProbe.Feed -> feedPreview = probed.feed to probed.feedUrl
+                    is ArticleProbe.Page -> {
+                        if (mode == ArticleInputMode.FEED) {
+                            error = "That link is a web page, not an RSS or Atom feed. Use Article import to save one article."
+                        } else {
+                            page = probed.book
+                        }
+                    }
+                    is ArticleProbe.Feed -> {
+                        if (mode == ArticleInputMode.ARTICLE) {
+                            error = "That link is an RSS or Atom feed. Use RSS feed from the menu to fetch its latest articles."
+                        } else {
+                            feedPreview = probed.feed to probed.feedUrl
+                        }
+                    }
                 }
             }.onFailure {
                 error = it.localizedMessage ?: "Could not fetch that address."
@@ -220,7 +250,7 @@ internal fun ArticleToEpubDialog(
                 ) {
                     TextButton(enabled = !saving && !loading, onClick = onDismiss) { Text("\u2039 Back") }
                     Spacer(Modifier.weight(1f))
-                    Text("Article to EPUB", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(dialogTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
                     Spacer(Modifier.width(64.dp))
                 }
@@ -233,8 +263,7 @@ internal fun ArticleToEpubDialog(
                         .padding(top = 12.dp, bottom = 32.dp)
                 ) {
                     Text(
-                        "Paste a link to a Wikipedia page, an article, a recipe page or an RSS/Atom feed. " +
-                            "Only the address you ask for is fetched, and the result is saved as a book you can read offline.",
+                        introText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -242,14 +271,27 @@ internal fun ArticleToEpubDialog(
                     OutlinedTextField(
                         value = url,
                         onValueChange = { url = it; resetPreview() },
-                        label = { Text("Link") },
-                        placeholder = { Text("https://…") },
+                        label = {
+                            Text(
+                                when (mode) {
+                                    ArticleInputMode.FEED -> "Feed link"
+                                    ArticleInputMode.ARTICLE -> "Article link"
+                                    ArticleInputMode.AUTO -> "Link"
+                                }
+                            )
+                        },
+                        placeholder = {
+                            Text(
+                                if (mode == ArticleInputMode.FEED) "https://example.com/feed.xml" else "https://…"
+                            )
+                        },
                         singleLine = true,
                         enabled = !loading && !saving,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    val matchingRecipe = remember(url, recipes) {
-                        runCatching { ArticleToEpub.findRecipe(ArticleToEpub.normalizeUrl(url), recipes) }.getOrNull()
+                    val matchingRecipe = remember(url, recipes, mode) {
+                        if (mode == ArticleInputMode.FEED) null
+                        else runCatching { ArticleToEpub.findRecipe(ArticleToEpub.normalizeUrl(url), recipes) }.getOrNull()
                     }
                     if (matchingRecipe != null) {
                         Spacer(Modifier.height(4.dp))
@@ -262,7 +304,13 @@ internal fun ArticleToEpubDialog(
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(enabled = !loading && !saving, onClick = { probeUrl() }) {
-                            Text(if (loading) "Fetching…" else "Fetch link")
+                            Text(
+                                when {
+                                    loading -> "Fetching…"
+                                    mode == ArticleInputMode.FEED -> "Fetch feed"
+                                    else -> "Fetch link"
+                                }
+                            )
                         }
                         if (page != null || feedPreview != null) {
                             TextButton(enabled = !loading && !saving, onClick = { resetPreview() }) {
@@ -421,55 +469,57 @@ internal fun ArticleToEpubDialog(
                         }
                     }
 
-                    Spacer(Modifier.height(16.dp))
-                    HorizontalDivider()
-                    Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Site recipes (${recipes.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Selectors only — no scripts. A recipe nudges extraction for a site whose article text is hard to find.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        TextButton(onClick = { showRecipes = !showRecipes }) {
-                            Text(if (showRecipes) "Hide" else "Show")
-                        }
-                    }
-                    if (showRecipes) {
-                        recipes.forEach { recipe ->
-                            Row(
-                                Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(recipe.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                    Text(
-                                        recipe.urlPattern,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1
-                                    )
-                                }
-                                TextButton(enabled = !saving && !loading, onClick = { openRecipeEditor(recipe) }) { Text("Edit") }
-                                TextButton(enabled = !saving && !loading, onClick = { deleteRecipe(recipe) }) { Text("Delete") }
+                    if (mode != ArticleInputMode.FEED) {
+                        Spacer(Modifier.height(16.dp))
+                        HorizontalDivider()
+                        Spacer(Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Site recipes (${recipes.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Selectors only — no scripts. A recipe nudges extraction for a site whose article text is hard to find.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(onClick = { showRecipes = !showRecipes }) {
+                                Text(if (showRecipes) "Hide" else "Show")
                             }
                         }
-                        Spacer(Modifier.height(4.dp))
-                        OutlinedButton(
-                            enabled = !saving && !loading,
-                            onClick = {
-                                editingRecipe = ArticleRecipe(
-                                    id = "",
-                                    name = "",
-                                    urlPattern = "",
-                                    bodySelector = "article"
-                                )
-                                showRecipeEditor = true
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("+ Add recipe") }
+                        if (showRecipes) {
+                            recipes.forEach { recipe ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(recipe.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                        Text(
+                                            recipe.urlPattern,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    TextButton(enabled = !saving && !loading, onClick = { openRecipeEditor(recipe) }) { Text("Edit") }
+                                    TextButton(enabled = !saving && !loading, onClick = { deleteRecipe(recipe) }) { Text("Delete") }
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            OutlinedButton(
+                                enabled = !saving && !loading,
+                                onClick = {
+                                    editingRecipe = ArticleRecipe(
+                                        id = "",
+                                        name = "",
+                                        urlPattern = "",
+                                        bodySelector = "article"
+                                    )
+                                    showRecipeEditor = true
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("+ Add recipe") }
+                        }
                     }
 
                     Spacer(Modifier.height(14.dp))

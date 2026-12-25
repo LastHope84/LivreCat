@@ -3,6 +3,10 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.1.2]
+### Changed
+- **New & import section in the library menu.** Creating and importing new books now has its own collapsible section, expanded by default, separate from folder scanning: **New EPUB file** (the book editor), **Article import** (one web article, recipe or Wikimedia page) and **RSS feed** (an RSS/Atom feed). Article import and RSS feed appear when Article → EPUB is enabled in Settings; **Add & scan** keeps Add folder, Add file, Manage folders and Rescan folders. Article import and RSS feed now open their own titled screens and point out when the pasted link is the other kind (a web page in RSS feed, or a feed in Article import); sharing a web link still chooses the right screen automatically.
+
 ## [2.1.1]
 ### Changed
 - **Two-page first-run welcome.** The welcome shown once on a fresh install is now split into two pages instead of one long scroll. Page 1, Welcome to LivreCat, explains adding books and how restoring a backup works (where the `.zip` comes from, what Restore replaces, that original book files are untouched, re-adding folders on a new phone, and the Include book files option), with the Add Folder, Add File and Restore a backup buttons. Next opens page 2, Reader basics, covering opening a book, tapping the middle or edges, the top and bottom controls, the bookmark ribbon and ⋮ menu, pinch and double-tap zoom on PDFs/comics, and selecting books in the library. Skip/Back/Got it navigate the pages, and the tour stays replayable from Settings under Show welcome tour. The Add & scan drawer section now starts expanded, so Add Folder, Add File and Create a new EPUB are visible as soon as the library menu opens; the welcome also points to Create a new EPUB for writing a book yourself.

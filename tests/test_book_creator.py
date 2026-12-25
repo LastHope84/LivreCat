@@ -37,17 +37,19 @@ class BookCreatorWiringTest(unittest.TestCase):
         self.assertIn('ActivityResultContracts.GetContent()', DIALOG)
 
     def test_library_menu_opens_the_new_book_editor(self):
-        self.assertIn('Text("Create a new EPUB")', MAIN)
+        self.assertIn('Text("New EPUB file")', MAIN)
         self.assertIn('if (showCreateBook) CreateBookDialog(', MAIN)
         self.assertIn('showCreateBook = false', MAIN)
-        # Add & scan must be visible without hunting for a collapsed heading.
+        # New & import must be visible without hunting for a collapsed heading.
+        self.assertIn('var newExpanded by rememberSaveable { mutableStateOf(true) }', MAIN)
+        self.assertIn('DrawerSectionHeader("New & import", newExpanded)', MAIN)
         self.assertIn('var addExpanded by rememberSaveable { mutableStateOf(true) }', MAIN)
-        self.assertIn('DrawerSectionHeader("Add & scan", addExpanded)', MAIN)
 
     def test_guides_and_readme_describe_create_a_new_epub(self):
         for text in (GUIDE, DOC):
             self.assertIn('Create a new EPUB', text)
-            self.assertIn('Add & scan', text)
+            self.assertIn('New & import', text)
+            self.assertIn('New EPUB file', text)
             self.assertIn('**bold**', text)
             self.assertIn('Stylesheets', text)
             self.assertIn('Downloads/MyEbookApp', text)

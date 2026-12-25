@@ -31,7 +31,7 @@ class OnboardingWiringTest(unittest.TestCase):
         # First page explains how restoring works, not just offering the button.
         first = ONBOARD.split('} else {', 1)[0]
         for text in ('Restore a backup', 'Settings → Back up', 'never touches your original book files',
-                     'On a new phone', 'Include book files', 'Create a new EPUB'):
+                     'On a new phone', 'Include book files', 'New EPUB file', 'New & import'):
             self.assertIn(text, first)
         # Second page carries the reader's everyday controls.
         second = ONBOARD.split('} else {', 1)[1].split('You can reopen this', 1)[0]
