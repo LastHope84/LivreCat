@@ -507,6 +507,9 @@ private fun PageReaderScreen(
 
     val lastIndex = (pageCount - 1).coerceAtLeast(0)
     var twoPage by remember { mutableStateOf(ThemePrefs.isPdfTwoPageEnabled(context)) }
+    // A double tap should not zoom one half of a spread by accident; ask for
+    // it with the switch beside Double page instead.
+    var doubleTapZoomOnSpread by remember { mutableStateOf(ThemePrefs.isPdfTwoPageDoubleTapZoomEnabled(context)) }
     // A sideways scan stays turned for this book only.
     val rotationKey = book?.id ?: -1L
     var quarterTurns by remember(rotationKey) { mutableStateOf(ThemePrefs.pdfRotation(context, rotationKey)) }
@@ -768,6 +771,7 @@ private fun PageReaderScreen(
                         // by showing the controls first is not much of a shortcut.
                         ribbonVisible = true,
                         onToggleBookmark = if (book != null) ({ toggleBookmark(index) }) else null,
+                        doubleTapZoom = !twoPage || doubleTapZoomOnSpread,
                         onSelection = { selection = it },
                         onZoomChanged = { isZoomed -> if (pagerState.currentPage == spread) zoomed = isZoomed },
                         onTap = { fraction ->
@@ -826,6 +830,11 @@ private fun PageReaderScreen(
                     twoPage = !twoPage
                     ThemePrefs.savePdfTwoPageEnabled(context, twoPage)
                     zoomed = false
+                },
+                doubleTapZoom = doubleTapZoomOnSpread,
+                onToggleDoubleTapZoom = {
+                    doubleTapZoomOnSpread = !doubleTapZoomOnSpread
+                    ThemePrefs.savePdfTwoPageDoubleTapZoomEnabled(context, doubleTapZoomOnSpread)
                 },
                 orientation = orientation,
                 onOrientation = { mode ->
@@ -1148,6 +1157,8 @@ private fun ReaderTopBar(
     onShare: (() -> Unit)? = null,
     twoPage: Boolean = false,
     onToggleTwoPage: (() -> Unit)? = null,
+    doubleTapZoom: Boolean = false,
+    onToggleDoubleTapZoom: (() -> Unit)? = null,
     orientation: ReaderOrientationMode = ReaderOrientationMode.AUTO,
     onOrientation: ((ReaderOrientationMode) -> Unit)? = null,
     onRotate: (() -> Unit)? = null
@@ -1210,6 +1221,13 @@ private fun ReaderTopBar(
                             text = { Text("Double page") },
                             trailingIcon = { if (twoPage) Text("✓", color = MaterialTheme.colorScheme.primary) },
                             onClick = { menuOpen = false; onToggleTwoPage() }
+                        )
+                    }
+                    if (twoPage && onToggleDoubleTapZoom != null) {
+                        DropdownMenuItem(
+                            text = { Text("Double-tap zoom") },
+                            trailingIcon = { if (doubleTapZoom) Text("✓", color = MaterialTheme.colorScheme.primary) },
+                            onClick = { menuOpen = false; onToggleDoubleTapZoom() }
                         )
                     }
                     if (onRotate != null) {
@@ -1470,7 +1488,8 @@ private fun DocumentPage(
     highlights: List<PdfHighlight> = emptyList(),
     onSelection: (PdfSelection?) -> Unit,
     onZoomChanged: (Boolean) -> Unit,
-    onTap: (Float) -> Unit
+    onTap: (Float) -> Unit,
+    doubleTapZoom: Boolean = true
 ) {
     val state by produceState<PageState>(initialValue = PageState.Loading, index, quarterTurns) {
         val bitmap = loader.load(index)
@@ -1488,6 +1507,7 @@ private fun DocumentPage(
     val onZoomState by rememberUpdatedState(onZoomChanged)
     val onTapState by rememberUpdatedState(onTap)
     val onSelectionState by rememberUpdatedState(onSelection)
+    val doubleTapZoomState by rememberUpdatedState(doubleTapZoom)
     val selectionState by rememberUpdatedState(selection)
 
     fun clampPan(candidate: Offset, currentScale: Float): Offset {
@@ -1616,14 +1636,19 @@ private fun DocumentPage(
                         }
                     },
                     onDoubleTap = { position ->
-                        if (scale > 1.01f) {
-                            reset()
-                        } else {
-                            val target = 2.5f
-                            val center = Offset(size.width / 2f, size.height / 2f)
-                            scale = target
-                            pan = clampPan((center - position) * (target - 1f), target)
-                            if (activeState) onZoomState(true)
+                        // With the switch off on a spread, a double tap is
+                        // ignored: pinch zoom still works, and the tap does not
+                        // turn two pages either.
+                        if (doubleTapZoomState) {
+                            if (scale > 1.01f) {
+                                reset()
+                            } else {
+                                val target = 2.5f
+                                val center = Offset(size.width / 2f, size.height / 2f)
+                                scale = target
+                                pan = clampPan((center - position) * (target - 1f), target)
+                                if (activeState) onZoomState(true)
+                            }
                         }
                     },
                     onLongPress = { position ->

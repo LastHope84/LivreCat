@@ -92,9 +92,14 @@ object ThemePrefs {
     private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
     private const val KEY_PDF_METADATA = "pdf_metadata_enabled"
     private const val KEY_PDF_TWO_PAGE = "pdf_two_page"
+    private const val KEY_PDF_TWO_PAGE_DOUBLE_TAP_ZOOM = "pdf_two_page_double_tap_zoom"
     private const val KEY_PDF_ORIENTATION = "pdf_orientation"
     private const val KEY_PDF_ROTATION = "pdf_rotation_"
     private const val KEY_ADVANCED_EDITING = "advanced_book_editing"
+    private const val KEY_ARTICLE_TO_EPUB = "article_to_epub_enabled"
+    private const val KEY_TUTORIAL_SEEN = "first_run_tutorial_seen"
+    private const val KEY_EMPTY_STARTER_DISMISSED = "empty_library_starter_dismissed"
+    private const val KEY_LIBRARY_TIP_SEEN = "library_tip_seen"
 
     fun getMode(context: Context): AppThemeMode {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -157,6 +162,44 @@ object ThemePrefs {
             .edit().putBoolean(KEY_ADVANCED_EDITING, enabled).apply()
     }
 
+    /**
+     * Turning web links and feeds into EPUBs is opt-in: when it is off, nothing
+     * in the app fetches a URL and the menu entries are not shown at all.
+     */
+    fun isArticleToEpubEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ARTICLE_TO_EPUB, false)
+
+    fun saveArticleToEpubEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_ARTICLE_TO_EPUB, enabled).apply()
+    }
+
+    fun hasSeenTutorial(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_TUTORIAL_SEEN, false)
+
+    fun saveTutorialSeen(context: Context, seen: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_TUTORIAL_SEEN, seen).apply()
+    }
+
+    fun isEmptyStarterDismissed(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_EMPTY_STARTER_DISMISSED, false)
+
+    fun saveEmptyStarterDismissed(context: Context, dismissed: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_EMPTY_STARTER_DISMISSED, dismissed).apply()
+    }
+
+    fun hasSeenLibraryTip(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_LIBRARY_TIP_SEEN, false)
+
+    fun saveSeenLibraryTip(context: Context, seen: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_LIBRARY_TIP_SEEN, seen).apply()
+    }
+
     /** Off by default: reading a PDF's own title and author is a guess, so it is opt-in. */
     fun isPdfMetadataEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_PDF_METADATA, false)
@@ -172,6 +215,16 @@ object ThemePrefs {
     fun savePdfTwoPageEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_PDF_TWO_PAGE, enabled).apply()
+    }
+
+    /** Double-tap zoom on a two-page spread is off unless asked for. */
+    fun isPdfTwoPageDoubleTapZoomEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_PDF_TWO_PAGE_DOUBLE_TAP_ZOOM, false)
+
+    fun savePdfTwoPageDoubleTapZoomEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_PDF_TWO_PAGE_DOUBLE_TAP_ZOOM, enabled).apply()
     }
 
     /** How the PDF reader holds the screen. Auto follows the phone's own rotation. */

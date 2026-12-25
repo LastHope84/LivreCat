@@ -39,7 +39,8 @@ internal data class TextBook(
     val coverBytes: ByteArray? = null,
     val coverMediaType: String? = null,
     val coverExtension: String? = null,
-    val resources: List<TextResource> = emptyList()
+    val resources: List<TextResource> = emptyList(),
+    val stylesheet: String? = null
 )
 
 /** An extra file (usually an image) placed under OEBPS/ and referenced from a chapter. */
@@ -462,7 +463,7 @@ object TextEpubConverter {
             zip.write(mime)
             zip.closeEntry()
             writeEntry(zip, "META-INF/container.xml", containerXml().toByteArray(Charsets.UTF_8))
-            writeEntry(zip, "OEBPS/style.css", STYLE_CSS.toByteArray(Charsets.UTF_8))
+            writeEntry(zip, "OEBPS/style.css", (book.stylesheet?.takeIf { it.isNotBlank() } ?: STYLE_CSS).toByteArray(Charsets.UTF_8))
             val title = book.title.trim().ifBlank { "Untitled" }
             val author = book.author.trim()
             val language = book.language.trim().lowercase(Locale.ROOT)
@@ -590,5 +591,8 @@ p.line.end { margin-bottom: 0.8em; }
 blockquote { margin: 0.8em 1.5em; font-style: italic; }
 table { border-collapse: collapse; margin: 0.8em 0; }
 td, th { border: 1px solid #999; padding: 4px 6px; }
+img { max-width: 100%; height: auto; }
+figure { margin: 0.8em 0; }
+figcaption { font-size: 0.85em; text-align: center; }
 """
 }

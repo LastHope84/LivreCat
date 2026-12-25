@@ -59,7 +59,11 @@ data class PendingConvertTarget(val uri: Uri, val fileName: String, val existing
 data class ConversionFailure(val book: BookEntity, val reason: String)
 
 class MainActivity : ComponentActivity() {
-companion object { var didAutoOpen = false; var didAutoOpenLastBook = false }
+companion object {
+    var didAutoOpen = false
+    var didAutoOpenLastBook = false
+    var pendingArticleUrl by mutableStateOf<String?>(null)
+}
 override fun onCreate(s: Bundle?) {
     super.onCreate(s)
     if (s == null) {
@@ -149,6 +153,13 @@ private fun importAndOpen(uris: List<Uri>) {
 }
 
 private fun importSharedText(text: String) {
+    if (ThemePrefs.isArticleToEpubEnabled(this)) {
+        val link = ArticleToEpub.linkFromSharedText(text)
+        if (link != null) {
+            pendingArticleUrl = link
+            return
+        }
+    }
     didAutoOpen = true
     lifecycleScope.launch {
         try {
@@ -288,6 +299,23 @@ var showStats by remember { mutableStateOf(false) }
 var showTextSearch by remember { mutableStateOf(false) }
 var indexedBookCount by remember { mutableStateOf(0) }
 var showSet by remember { mutableStateOf(false) }; var showVisibility by remember { mutableStateOf(false) }; var showFolders by remember { mutableStateOf(false) }; var showRemoved by remember { mutableStateOf(false) }; var showGuide by rememberSaveable { mutableStateOf(false) }; var guideTopic by remember { mutableStateOf<String?>(null) }; var guideOpenedFromSettings by rememberSaveable { mutableStateOf(false) }; var selMode by remember { mutableStateOf(false) }; var selIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+var showTutorial by rememberSaveable { mutableStateOf(!ThemePrefs.hasSeenTutorial(ctx)) }
+var emptyStarterDismissed by remember { mutableStateOf(ThemePrefs.isEmptyStarterDismissed(ctx)) }
+var tipSeen by remember { mutableStateOf(ThemePrefs.hasSeenLibraryTip(ctx)) }
+var showCreateBook by remember { mutableStateOf(false) }
+var showArticleToEpub by remember { mutableStateOf(false) }
+var articleInitialUrl by remember { mutableStateOf("") }
+var articleToEpubEnabled by remember { mutableStateOf(ThemePrefs.isArticleToEpubEnabled(ctx)) }
+LaunchedEffect(MainActivity.pendingArticleUrl) {
+    val pending = MainActivity.pendingArticleUrl
+    if (pending != null) {
+        MainActivity.pendingArticleUrl = null
+        if (ThemePrefs.isArticleToEpubEnabled(ctx)) {
+            articleInitialUrl = pending
+            showArticleToEpub = true
+        }
+    }
+}
 var showBulkActions by remember { mutableStateOf(false) }
 var showScanLog by remember { mutableStateOf(false) }
 var showBulkMove by remember { mutableStateOf(false) }
@@ -983,6 +1011,8 @@ DrawerSectionHeader("Add & scan", addExpanded) { addExpanded = !addExpanded }
 if (addExpanded) {
     NavigationDrawerItem(label={Text("Add folder")}, selected=false, onClick={scp.launch{drw.close()}; folderP.launch(null)})
     NavigationDrawerItem(label={Text("Add file")}, selected=false, onClick={scp.launch{drw.close()}; fileP.launch(arrayOf("*/*"))})
+    NavigationDrawerItem(label={Text("Create a new EPUB")}, selected=false, onClick={scp.launch{drw.close()}; showCreateBook=true})
+    if (articleToEpubEnabled) NavigationDrawerItem(label={Text("Article to EPUB")}, selected=false, onClick={scp.launch{drw.close()}; articleInitialUrl=""; showArticleToEpub=true})
     NavigationDrawerItem(label={Text("Manage folders")}, selected=false, onClick={scp.launch{drw.close()}; showFolders=true})
     if (folders.isNotEmpty()) NavigationDrawerItem(label={Text("Rescan folders")}, selected=false, onClick={scp.launch{drw.close()}; requestScan("rescan")})
 }
@@ -1132,6 +1162,12 @@ if (scanS.isScanning || scanS.canResume || scanS.warning != null || scanS.error 
         }
     }
 }
+if (total > 0 && dbQry.isBlank() && tab == LibraryTab.ALL && selectedCustomId == null && activeSmartId == null && !tipSeen && !showTutorial) {
+    LibraryTipCard(onDismiss = {
+        tipSeen = true
+        ThemePrefs.saveSeenLibraryTip(ctx, true)
+    })
+}
 if (showScanLog) {
     val logText = remember(showScanLog) { LibraryScanner.readLog(ctx) }
     AlertDialog(
@@ -1153,13 +1189,26 @@ Column(Modifier.fillMaxWidth().padding(20.dp)) {
     TextButton(onClick = { paged.retry() }) { Text("Try again") }
 }
 } else if (paged.itemCount == 0) {
-val message = if (dbQry.isNotBlank()) "No books match this search on this shelf."
-    else if (activeSmart != null) "No books match this smart shelf yet. Try loosening its filter."
-    else if (selectedCustomId != null) "No books on this shelf yet. Open a book in All Books and choose Custom shelves."
-    else if (tab == LibraryTab.FAV) "No favorites yet. Open a book to add it to Favorites."
-    else if (tab in listOf(LibraryTab.READING, LibraryTab.TBR, LibraryTab.DONE)) "No books on this shelf yet. Open a book in All Books to choose its shelf."
-    else "No books here yet."
-Text(message, modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium)
+val showStarter = total == 0 && dbQry.isBlank() && tab == LibraryTab.ALL && selectedCustomId == null && activeSmart == null && !emptyStarterDismissed
+if (showStarter) {
+    EmptyLibraryStarterCard(
+        onAddFolder = { folderP.launch(null) },
+        onAddFile = { fileP.launch(arrayOf("*/*")) },
+        onRestore = { restorePickP.launch(arrayOf("*/*")) },
+        onDismiss = {
+            emptyStarterDismissed = true
+            ThemePrefs.saveEmptyStarterDismissed(ctx, true)
+        }
+    )
+} else {
+    val message = if (dbQry.isNotBlank()) "No books match this search on this shelf."
+        else if (activeSmart != null) "No books match this smart shelf yet. Try loosening its filter."
+        else if (selectedCustomId != null) "No books on this shelf yet. Open a book in All Books and choose Custom shelves."
+        else if (tab == LibraryTab.FAV) "No favorites yet. Open a book to add it to Favorites."
+        else if (tab in listOf(LibraryTab.READING, LibraryTab.TBR, LibraryTab.DONE)) "No books on this shelf yet. Open a book in All Books to choose its shelf."
+        else "No books here yet."
+    Text(message, modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium)
+}
 } else {
 Box(Modifier.fillMaxSize()) {
 if (listMode) {
@@ -1213,7 +1262,56 @@ if (showSet) AppSettingsBottomSheet(
     { showSet = false; restorePickP.launch(arrayOf("*/*")) },
     { showSet = false; guideTopic = "licenses"; guideOpenedFromSettings = true; showGuide = true },
     { showSet = false; showStats = true },
+    { showSet = false; showTutorial = true },
+    { articleToEpubEnabled = it },
     { showSet = false }
+)
+if (showTutorial) WelcomeTutorialDialog(
+    onAddFolder = {
+        showTutorial = false
+        ThemePrefs.saveTutorialSeen(ctx, true)
+        folderP.launch(null)
+    },
+    onAddFile = {
+        showTutorial = false
+        ThemePrefs.saveTutorialSeen(ctx, true)
+        fileP.launch(arrayOf("*/*"))
+    },
+    onRestore = {
+        showTutorial = false
+        ThemePrefs.saveTutorialSeen(ctx, true)
+        restorePickP.launch(arrayOf("*/*"))
+    },
+    onDismiss = {
+        showTutorial = false
+        ThemePrefs.saveTutorialSeen(ctx, true)
+    }
+)
+if (showCreateBook) CreateBookDialog(
+    onDismiss = { showCreateBook = false },
+    onCreated = { created ->
+        showCreateBook = false
+        selectedCustomId = null
+        activeSmartId = null
+        tab = LibraryTab.ALL
+        dbQry = ""
+        Toast.makeText(ctx, "Created \"${created.title}\" and added it to your library.", Toast.LENGTH_LONG).show()
+    }
+)
+if (showArticleToEpub) ArticleToEpubDialog(
+    initialUrl = articleInitialUrl,
+    onDismiss = { showArticleToEpub = false; articleInitialUrl = "" },
+    onCreated = { created, warning ->
+        showArticleToEpub = false
+        articleInitialUrl = ""
+        selectedCustomId = null
+        activeSmartId = null
+        tab = LibraryTab.ALL
+        dbQry = ""
+        val added = if (created.size == 1) "\"${created.first().title}\"" else "${created.size} books"
+        val suffix = if (warning == null) "" else " $warning"
+        Toast.makeText(ctx, "Added $added to your library.$suffix", Toast.LENGTH_LONG).show()
+    }
 )
 if (showVisibility) AlertDialog(
     onDismissRequest={showVisibility=false},

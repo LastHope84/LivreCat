@@ -51,6 +51,8 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
   plain readable baseline and links it into every chapter.
 - **Chapters**: see the spine as the reader meets it, remove a document, reorder the book.
 - **Metadata and covers** written into the EPUB, so the corrected file is the one you keep.
+- **Create a new EPUB**: write chapters in a small Markdown-like editor, pick a cover and language, tweak the stylesheet before saving, and add a real EPUB to the library.
+- **Article → EPUB** (off by default): paste or share a link to a Wikipedia/Wikivoyage/Wikibooks/Wikisource page, an ordinary article or recipe, or an RSS/Atom feed, and save it as an offline EPUB with images; local declarative site recipes and feed deduplication. No crawling, login or paywall bypass, and no network activity while switched off.
 
 ### Library
 
@@ -60,6 +62,7 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
   A–Z rail for large shelves.
 - Duplicate cleanup, a removed-books list that stays removed, reading statistics and an activity log.
 - Backup and restore to a `.zip`, optionally including the book files the app owns.
+- A short skippable first-run welcome with Add Folder / Add File / Restore shortcuts, an empty-library starter card and a one-time reading tip; replay it from Settings.
 - **MOBI, AZW, AZW3 and PRC** converted to EPUB with libmobi; encrypted files are refused.
 
 ## Supported files
@@ -85,6 +88,8 @@ LivreCat appears in the Android share sheet for any shared file and works out bo
   `Downloads/MyEbookApp`, so they can be found outside the app.
 - Online metadata lookup sends the title and author you enter; dictionary lookup sends the selected
   word. Translation runs on the device after a language pack is downloaded on request.
+- Article → EPUB is off by default and makes no requests while off. When enabled, only the link or
+  feed you tap Fetch on is requested, one at a time; no crawling, logins or paywall bypass.
 - A backup file contains library details, settings and your Kindle email address. Keep it safe.
 
 ## Limitations

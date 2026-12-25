@@ -278,6 +278,19 @@ class WiringTest(unittest.TestCase):
             with self.subTest(label):
                 self.assertIn(label, READER)
 
+    def test_double_tap_zoom_is_off_on_spreads_until_switched_on(self):
+        theme = (SRC / 'AppTheme.kt').read_text()
+        self.assertIn('KEY_PDF_TWO_PAGE_DOUBLE_TAP_ZOOM', theme)
+        self.assertIn('.getBoolean(KEY_PDF_TWO_PAGE_DOUBLE_TAP_ZOOM, false)', theme)
+        self.assertIn('fun isPdfTwoPageDoubleTapZoomEnabled(', theme)
+        self.assertIn('var doubleTapZoomOnSpread by remember', READER)
+        self.assertIn('doubleTapZoom = !twoPage || doubleTapZoomOnSpread', READER)
+        self.assertIn('if (doubleTapZoomState) {', READER)
+        self.assertIn('doubleTapZoom: Boolean = true', READER)
+        self.assertIn('text = { Text("Double-tap zoom") }', READER)
+        self.assertIn('if (twoPage && onToggleDoubleTapZoom != null) {', READER)
+        self.assertIn('pinch zoom still works', (ROOT / 'docs/USER_GUIDE.md').read_text())
+
     def test_the_pdf_reader_follows_the_chosen_orientation(self):
         self.assertIn('activity?.requestedOrientation = orientation.androidMode', READER)
         self.assertIn('ReaderOrientationMode.entries.forEach', READER)

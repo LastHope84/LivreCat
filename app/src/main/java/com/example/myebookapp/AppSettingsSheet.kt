@@ -57,6 +57,8 @@ fun AppSettingsBottomSheet(
     onRestore: () -> Unit,
     onCredits: () -> Unit,
     onReadingStats: () -> Unit = {},
+    onReplayTutorial: () -> Unit = {},
+    onArticleToEpubChange: (Boolean) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -87,6 +89,7 @@ fun AppSettingsBottomSheet(
     }
     var advancedEditing by remember { mutableStateOf(ThemePrefs.isAdvancedBookEditingEnabled(context)) }
     var pdfMetadata by remember { mutableStateOf(ThemePrefs.isPdfMetadataEnabled(context)) }
+    var articleToEpub by remember { mutableStateOf(ThemePrefs.isArticleToEpubEnabled(context)) }
     var pdfRefreshStatus by remember { mutableStateOf<String?>(null) }
     var pdfRefreshing by remember { mutableStateOf(false) }
 
@@ -300,6 +303,33 @@ fun AppSettingsBottomSheet(
                                             }
 
                                             if (TranslationAvailability.isAvailable) TranslationPackSettings(enabled = translationEnabled)
+
+                                            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                                            SectionLabel("Article → EPUB")
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text("Enable Article → EPUB", style = MaterialTheme.typography.bodyLarge)
+                                                    Text(
+                                                        "Adds Article to EPUB to the drawer: paste a link to a Wikipedia page, article, recipe or RSS/Atom feed and save it as an offline book. " +
+                                                            "Uses the network only when you ask it to fetch a link, one link or feed at a time, with no login or paywall bypass. " +
+                                                            "Off by default; while off it is hidden and makes no network requests.",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                Switch(
+                                                    checked = articleToEpub,
+                                                    onCheckedChange = {
+                                                        ThemePrefs.saveArticleToEpubEnabled(context, it)
+                                                        articleToEpub = ThemePrefs.isArticleToEpubEnabled(context)
+                                                        onArticleToEpubChange(articleToEpub)
+                                                    }
+                                                )
+                                            }
 
                                             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                                             SectionLabel("Book editor")
@@ -583,7 +613,22 @@ fun AppSettingsBottomSheet(
                                 Column(Modifier.weight(1f)) {
                                     Text("Additional features", style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        "Read aloud, offline translation, book editor, PDF details, Send to Kindle",
+                                        "Read aloud, offline translation, Article → EPUB, book editor, PDF details, Send to Kindle",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { onReplayTutorial() },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Show welcome tour", style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        "The first-run welcome and quick reading basics",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
