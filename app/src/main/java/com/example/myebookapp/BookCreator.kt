@@ -85,6 +85,7 @@ hr { border: 0; border-top: 1px solid #999; margin: 1em 0; }
             coverExtension = draft.coverExtension,
             stylesheet = draft.stylesheet?.takeIf { it.isNotBlank() }
                 ?.let { if (EpubStyles.problem(it) == null) it else DEFAULT_CSS }
+                ?: DEFAULT_CSS
         )
         return TextEpubConverter.buildEpub(book)
     }
