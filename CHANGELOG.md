@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.0.6]
+### Fixed
+- **Importing the same ZIP archive twice reuses its shelf and folder.** When a second download of the same archive was renamed with Android's ` (1)` suffix, the importer treated it as a new archive and created a second custom shelf, extracted folder and duplicate book entries. It now matches the original shelf by the name without the duplicate suffix, reuses that shelf and its archive folder, and lets the existing books be reused. The convenience copies in Downloads/MyEbookApp are also skipped when the same file is already there. Existing duplicate shelves and copies are left for you to delete.
+### Tests
+- New JVM test for duplicate-download shelf names and source guardrails for shelf/folder reuse and Downloads deduplication; the 430-test Python suite passes.
+
 ## [2.0.5]
 ### Added
 - **Format shelves for the new file types.** Books converted on import from TXT, HTML, FB2, DOC, DOCX, RTF or ODT now remember their original format and get their own shelf under Formats (TXT, HTML, FB2, DOC, DOCX, RTF, ODT) as soon as one is in the library; empty shelves stay hidden. They remain ordinary EPUBs and still appear under EPUB too, and the shelves sort, search, count and support the A–Z rail like the others. Books converted before this build have no recorded source format, so remove and re-import their original files to place them. Backup/restore and Split book keep the source format.

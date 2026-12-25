@@ -192,8 +192,23 @@ object ExternalImport {
         archiveName: String,
         epubNames: Set<String>
     ): ImportBatch {
-        val shelfName = BookBundle.shelfName(archiveName)
-        val archiveFolder = BookBundle.folderName(archiveName)
+        val dao = AppDatabase.getInstance(context).bookDao()
+        val requestedShelf = BookBundle.shelfName(archiveName)
+        val existingShelves = dao.getAllCustomShelvesOnce()
+        val baseShelf = BookBundle.baseShelfName(requestedShelf)
+        // Reuse the shelf from the first copy when Android or a browser saved a
+        // second download as "Archive (1).zip", so the same books and folder
+        // are not created twice.
+        val matchedShelf = existingShelves.firstOrNull { it.name.equals(requestedShelf, ignoreCase = true) }
+            ?: if (baseShelf != requestedShelf) {
+                existingShelves.firstOrNull { it.name.equals(baseShelf, ignoreCase = true) }
+            } else null
+        val shelfName = matchedShelf?.name ?: requestedShelf
+        val archiveFolder = if (matchedShelf != null) {
+            BookBundle.folderForShelf(matchedShelf.name)
+        } else {
+            BookBundle.folderName(archiveName)
+        }
         val archiveDir = File(File(context.filesDir, "imports").apply { mkdirs() }, "archives").apply { mkdirs() }
             .let { File(it, archiveFolder).apply { mkdirs() } }
         val canonicalRoot = archiveDir.canonicalPath + File.separator
@@ -244,7 +259,6 @@ object ExternalImport {
         }
         if (extracted.isEmpty()) throw IllegalStateException("No EPUB files could be read from this ZIP archive.")
 
-        val dao = AppDatabase.getInstance(context).bookDao()
         val books = ArrayList<BookEntity>()
         for ((file, parts) in extracted) {
             val fileUri = Uri.fromFile(file)
@@ -281,7 +295,7 @@ object ExternalImport {
             books += dao.getByUri(entry.uriString) ?: entry
             runCatching { ImportCopies.save(context, file, BookBundle.downloadsFolder(archiveFolder, parts)) }
         }
-        var shelf = dao.getAllCustomShelvesOnce().firstOrNull { it.name.equals(shelfName, ignoreCase = true) }
+        var shelf = matchedShelf
         if (shelf == null) {
             val newId = dao.createCustomShelf(CustomShelf(name = shelfName))
             shelf = if (newId != -1L) CustomShelf(id = newId, name = shelfName)

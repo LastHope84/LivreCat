@@ -53,6 +53,18 @@ class ZipBundleTest(unittest.TestCase):
         self.assertIn('if (folder.isEmpty()) "" else "/$folder"', COPIES)
         self.assertIn('File(File(base, FOLDER), folder)', COPIES)
 
+    def test_reimporting_an_archive_reuses_its_shelf_folder_and_downloads(self):
+        self.assertIn('fun baseShelfName(', BUNDLE)
+        self.assertIn('DUPLICATE_SUFFIX.replace(shelfName, "")', BUNDLE)
+        self.assertIn('fun folderForShelf(', BUNDLE)
+        self.assertIn('existingShelves.firstOrNull { it.name.equals(baseShelf, ignoreCase = true) }', IMPORT)
+        self.assertIn('BookBundle.folderForShelf(matchedShelf.name)', IMPORT)
+        self.assertIn('var shelf = matchedShelf', IMPORT)
+        self.assertIn('if (hasDownloadedCopy(resolver, relativePath, source)) return true', COPIES)
+        self.assertIn('if (target.isFile && target.length() == source.length()) return true', COPIES)
+        unit = (ROOT / 'app/src/test/java/com/example/myebookapp/BookBundleTest.kt').read_text()
+        self.assertIn('duplicateDownloadNamesFindTheSameShelf', unit)
+
     def test_main_activity_uses_batch_import_and_reports_shelf(self):
         self.assertEqual(2, MAIN.count('ExternalImport.importBatch('), 'both Add File and Share/Open must use importBatch')
         self.assertIn('to shelf \\"${shelves.first()}\\"', MAIN)

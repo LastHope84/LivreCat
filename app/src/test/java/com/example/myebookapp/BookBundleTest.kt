@@ -33,6 +33,14 @@ class BookBundleTest {
         assertEquals("Imported archive", BookBundle.folderName(".zip"))
     }
 
+    @Test fun duplicateDownloadNamesFindTheSameShelf() {
+        assertEquals("Archive", BookBundle.baseShelfName("Archive (1)"))
+        assertEquals("Archive", BookBundle.baseShelfName("Archive (12)"))
+        assertEquals("Archive (Special)", BookBundle.baseShelfName("Archive (Special)"))
+        assertEquals("Archive", BookBundle.folderName("Archive (1).zip").let { BookBundle.baseShelfName(it) })
+        assertEquals("Archive", BookBundle.folderForShelf("Archive"))
+    }
+
     @Test fun downloadsCopyKeepsNestedFoldersUnderArchiveFolder() {
         assertEquals(listOf("Archive"), BookBundle.downloadsFolder("Archive", listOf("book.epub")))
         assertEquals(

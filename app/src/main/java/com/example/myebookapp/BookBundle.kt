@@ -10,16 +10,26 @@ import java.util.Locale
  */
 internal object BookBundle {
     private val UNSAFE = Regex("[\\\\/:*?\"<>|\\x00-\\x1F]")
+    // Android and browsers rename a second download of the same file
+    // "Name (1).zip"; that should still find the shelf made by the first copy.
+    private val DUPLICATE_SUFFIX = Regex("\\s*\\(\\d+\\)$")
 
     fun shelfName(fileName: String): String = fileName.substringBeforeLast('.').trim()
         .replace(Regex("\\s+"), " ")
         .take(80)
         .ifBlank { "Imported archive" }
 
-    /** A folder-safe form of [shelfName] for app storage and Downloads. */
-    fun folderName(fileName: String): String = UNSAFE.replace(shelfName(fileName), "_")
+    /** The shelf name without a downloaded-duplicate suffix such as " (1)". */
+    fun baseShelfName(shelfName: String): String =
+        DUPLICATE_SUFFIX.replace(shelfName, "").trim().ifBlank { shelfName }
+
+    /** A folder-safe form of a shelf name, for app storage and Downloads. */
+    fun folderForShelf(shelfName: String): String = UNSAFE.replace(shelfName, "_")
         .trim('.', ' ')
         .ifBlank { "archive" }
+
+    /** A folder-safe form of [shelfName] for app storage and Downloads. */
+    fun folderName(fileName: String): String = folderForShelf(shelfName(fileName))
 
     /**
      * Normalized relative path pieces for a ZIP entry, or empty for hidden
