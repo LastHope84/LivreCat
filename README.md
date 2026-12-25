@@ -62,7 +62,7 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
   A–Z rail for large shelves.
 - Duplicate cleanup, a removed-books list that stays removed, reading statistics and an activity log.
 - Backup and restore to a `.zip`, optionally including the book files the app owns.
-- A short skippable first-run welcome with Add Folder / Add File / Restore shortcuts, an empty-library starter card and a one-time reading tip; replay it from Settings.
+- A short two-page, skippable first-run welcome: page 1 covers adding books and how restoring a backup works with Add Folder / Add File / Restore shortcuts, page 2 covers the reader basics; an empty-library starter card and one-time reading tip; replay it from Settings.
 - **MOBI, AZW, AZW3 and PRC** converted to EPUB with libmobi; encrypted files are refused.
 
 ## Supported files

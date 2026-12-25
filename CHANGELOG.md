@@ -3,6 +3,10 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.1.1]
+### Changed
+- **Two-page first-run welcome.** The welcome shown once on a fresh install is now split into two pages instead of one long scroll. Page 1, Welcome to LivreCat, explains adding books and how restoring a backup works (where the `.zip` comes from, what Restore replaces, that original book files are untouched, re-adding folders on a new phone, and the Include book files option), with the Add Folder, Add File and Restore a backup buttons. Next opens page 2, Reader basics, covering opening a book, tapping the middle or edges, the top and bottom controls, the bookmark ribbon and ⋮ menu, pinch and double-tap zoom on PDFs/comics, and selecting books in the library. Skip/Back/Got it navigate the pages, and the tour stays replayable from Settings under Show welcome tour.
+
 ## [2.1.0]
 ### Added
 - **Create a new EPUB.** Write a book inside LivreCat: title, author, language, an optional cover from your images, and chapters with + Add chapter, ↑/↓ reorder and Remove. The body uses a small familiar formatting set (blank-line paragraphs, **bold**, *italic*, # headings, > quotes, - and 1. lists, links); the Stylesheet section can be edited before saving or changed later from Edit file → Stylesheets. Save builds a real EPUB, adds it to the library, saves a Downloads/MyEbookApp copy and makes it an ordinary book for reading, editing, sharing and backups.

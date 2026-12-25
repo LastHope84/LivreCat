@@ -21,6 +21,28 @@ class OnboardingWiringTest(unittest.TestCase):
                       'Text("Restore a backup")', 'Welcome to LivreCat'):
             self.assertIn(token, ONBOARD)
 
+    def test_welcome_has_two_pages_with_restore_steps_and_reader_basics(self):
+        for token in ('var page by remember { mutableStateOf(0) }',
+                      'if (page == 0) "Welcome to LivreCat" else "Reader basics"',
+                      '1 of 2 · Your books', '2 of 2 · Reading your books',
+                      'Text("Next")', 'Text("Back")', 'Text("Got it")',
+                      'mutableStateOf(0)', 'key(page)'):
+            self.assertIn(token, ONBOARD)
+        # First page explains how restoring works, not just offering the button.
+        first = ONBOARD.split('} else {', 1)[0]
+        for text in ('Restore a backup', 'Settings → Back up', 'never touches your original book files',
+                     'On a new phone', 'Include book files'):
+            self.assertIn(text, first)
+        # Second page carries the reader's everyday controls.
+        second = ONBOARD.split('} else {', 1)[1].split('You can reopen this', 1)[0]
+        for text in ('Open a book', 'Reader controls', 'PDFs and comics', 'In the library',
+                     'bookmark', '⋮ menu', 'double-tap zoom', 'Long-press a cover'):
+            self.assertIn(text, second)
+        # Page navigation is handled by the dialog's own buttons.
+        self.assertIn('Button(onClick = { page = 1 }) { Text("Next") }', ONBOARD)
+        self.assertIn('TextButton(onClick = { page = 0 }) { Text("Back") }', ONBOARD)
+        self.assertIn('Button(onClick = onDismiss) { Text("Got it") }', ONBOARD)
+
     def test_welcome_shows_once_and_can_be_replayed_from_settings(self):
         for token in ('hasSeenTutorial(', 'saveTutorialSeen(', 'KEY_TUTORIAL_SEEN'):
             self.assertIn(token, THEME)
@@ -53,6 +75,9 @@ class OnboardingWiringTest(unittest.TestCase):
             self.assertIn('Add Folder', text)
             self.assertIn('Restore a backup', text)
         self.assertIn('first-run welcome', README)
+        self.assertIn('two-page', README)
+        self.assertIn('Reader basics', DOC)
+        self.assertIn('Settings → Back up', DOC)
 
 
 if __name__ == '__main__':
