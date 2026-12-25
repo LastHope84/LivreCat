@@ -159,7 +159,14 @@ fun AppSettingsBottomSheet(
                                             Spacer(modifier = Modifier.height(8.dp))
 
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                OutlinedButton(onClick = onCleanDuplicates, modifier = Modifier.weight(1f)) {
+                                                // Smaller side padding keeps both one-line labels
+                                                // from wrapping and making the row two lines tall.
+                                                val compactButtonPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                                                OutlinedButton(
+                                                    onClick = onCleanDuplicates,
+                                                    modifier = Modifier.weight(1f),
+                                                    contentPadding = compactButtonPadding
+                                                ) {
                                                     Text("Clean Duplicates")
                                                 }
                                                 OutlinedButton(
@@ -180,7 +187,8 @@ fun AppSettingsBottomSheet(
                                                             }
                                                         }
                                                     },
-                                                    modifier = Modifier.weight(1f)
+                                                    modifier = Modifier.weight(1f),
+                                                    contentPadding = compactButtonPadding
                                                 ) {
                                                     Text("Clean Cache & Covers")
                                                 }

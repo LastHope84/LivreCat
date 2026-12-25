@@ -307,6 +307,12 @@ class AmoledAndSheetTest(unittest.TestCase):
         self.assertIn('TextButton(onClick = { openSection = null })', sub)
         self.assertIn('Back', sub)
 
+    def test_maintenance_clean_buttons_do_not_wrap_to_two_lines(self):
+        settings = (SRC / 'AppSettingsSheet.kt').read_text()
+        self.assertIn('val compactButtonPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)', settings)
+        self.assertEqual(settings.count('contentPadding = compactButtonPadding'), 2)
+        self.assertIn('Text("Clean Cache & Covers")', settings)
+
     def test_settings_scroll_position_survives_submenu_navigation(self):
         # Each page was creating its own rememberScrollState() inside a branch.
         # Opening a submenu removed the main sheet from composition and threw

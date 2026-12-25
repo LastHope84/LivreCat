@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.0.8]
+### Fixed
+- **Library maintenance buttons stay one line tall.** Clean Duplicates and Clean Cache & Covers shared a half-width row, and the longer label wrapped onto a second line, stretching both buttons much taller than the rest. Their side padding is now compact, so the labels fit on one line and the row matches the other buttons.
+### Tests
+- Source-level check for the compact button padding in both maintenance buttons; the 432-test Python suite passes.
+
 ## [2.0.7]
 ### Fixed
 - **Swipe-back inside Settings sub-pages returns to Settings.** From Library maintenance or Additional features, the phone's back gesture used to dismiss the whole Settings sheet and drop you in the library. System Back and the swipe-back gesture now close only the sub-page, returning to Settings where you left it; `< Back` and Done keep their behaviour.
