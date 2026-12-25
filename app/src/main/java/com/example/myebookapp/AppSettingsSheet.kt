@@ -102,7 +102,9 @@ fun AppSettingsBottomSheet(
             else -> "Additional features"
         }
         Dialog(
-            onDismissRequest = onDismiss,
+            // System Back and the phone's swipe-back gesture belong to this
+            // sub-page: return to Settings, not all the way to the library.
+            onDismissRequest = { openSection = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Surface(Modifier.fillMaxSize()) {

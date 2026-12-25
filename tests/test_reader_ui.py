@@ -296,6 +296,17 @@ class AmoledAndSheetTest(unittest.TestCase):
         self.assertIn('sheetGesturesEnabled = false', settings)
         self.assertIn('material3:1.4.0', gradle)
 
+    def test_swipe_back_in_settings_submenu_returns_to_settings(self):
+        # The full-screen Library maintenance / Additional features pages used
+        # to hand system Back to onDismiss, which closed the whole Settings
+        # sheet and dropped the reader in the library.
+        settings = (SRC / 'AppSettingsSheet.kt').read_text()
+        sub = settings[settings.index('if (openSection != null) {'):settings.index('if (openSection == null) {')]
+        self.assertIn('onDismissRequest = { openSection = null }', sub)
+        self.assertNotIn('onDismissRequest = onDismiss', sub)
+        self.assertIn('TextButton(onClick = { openSection = null })', sub)
+        self.assertIn('Back', sub)
+
     def test_settings_scroll_position_survives_submenu_navigation(self):
         # Each page was creating its own rememberScrollState() inside a branch.
         # Opening a submenu removed the main sheet from composition and threw

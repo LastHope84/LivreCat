@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.0.7]
+### Fixed
+- **Swipe-back inside Settings sub-pages returns to Settings.** From Library maintenance or Additional features, the phone's back gesture used to dismiss the whole Settings sheet and drop you in the library. System Back and the swipe-back gesture now close only the sub-page, returning to Settings where you left it; `< Back` and Done keep their behaviour.
+### Tests
+- New source-level check that the Settings sub-page dialog handles dismiss by closing only the sub-page; the 431-test Python suite passes.
+
 ## [2.0.6]
 ### Fixed
 - **Importing the same ZIP archive twice reuses its shelf and folder.** When a second download of the same archive was renamed with Android's ` (1)` suffix, the importer treated it as a new archive and created a second custom shelf, extracted folder and duplicate book entries. It now matches the original shelf by the name without the duplicate suffix, reuses that shelf and its archive folder, and lets the existing books be reused. The convenience copies in Downloads/MyEbookApp are also skipped when the same file is already there. Existing duplicate shelves and copies are left for you to delete.
