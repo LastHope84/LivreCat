@@ -4,6 +4,8 @@ Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
 ## [2.0.8]
+### Stable release
+- **LivreCat 2.0.8**, the stable release that gathers the 2.0.1–2.0.8 fixes after 2.0.0: folder/subfolder removal across overlapping roots, Copy in the EPUB selection menu, Share from the reader menus and after Check book fixes, steadier text selection in TXT-converted EPUBs, source-format shelves for TXT/HTML/FB2/DOC/DOCX/RTF/ODT (new imports; re-import old converted books to sort them), repeat ZIP imports reusing their shelf and folder, swipe-back inside Settings sub-pages returning to Settings, and the slimmed Library maintenance buttons.
 ### Fixed
 - **Library maintenance buttons stay one line tall.** Clean Duplicates and Clean Cache & Covers shared a half-width row, and the longer label wrapped onto a second line, stretching both buttons much taller than the rest. Their side padding is now compact, so the labels fit on one line and the row matches the other buttons.
 ### Tests

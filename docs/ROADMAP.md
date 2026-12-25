@@ -55,7 +55,13 @@ and imports all complete. Tagged `v2.0.0`, published on GitHub and the server
 mirror, with `update.json` pointing at it. Screenshots for the READMEs
 (LivreCat and Nightpage) are gathered from Rhea's clean library next.
 
-### v2.1 — small additions agreed 2026-12-22 (after v2.0.0 is stable)
+### v2.0.8 — stable maintenance release — released 2026-12-25
+Promoted after Rhea tested the 2.0.x test builds on the phone. Gathers the
+folder-removal fix, Copy/Share in the readers, TXT selection fix, source-format
+shelves, repeat-ZIP reuse, Settings swipe-back and the slim maintenance buttons.
+Tagged `v2.0.8`, published on GitHub and the server mirror with `update.json`.
+
+### v2.1 — small additions agreed 2026-12-22 (after v2.0.8 is stable)
 - **Create a new EPUB.** A blank/pasted-text book editor: choose title, author,
   language, cover and chapters, write and format text, reorder/remove chapters,
   style with the existing stylesheet tools, save into the library as a real
