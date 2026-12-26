@@ -37,7 +37,8 @@ fun BookDetailsBottomSheet(
     quoteCount: Int = 0,
     onQuotes: () -> Unit = {},
     bookmarkCount: Int = 0,
-    onBookmarks: () -> Unit = {}
+    onBookmarks: () -> Unit = {},
+    onLocalSend: (() -> Unit)? = null
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val sheetS = rememberModalBottomSheetState(true)
@@ -127,6 +128,11 @@ fun BookDetailsBottomSheet(
             if (b.format == "EPUB" && translationEnabled) {
                 OutlinedButton(onClick = onTranslate, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Text("Translate EPUB offline")
+                }
+            }
+            if (onLocalSend != null) {
+                OutlinedButton(onClick = onLocalSend, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text("Send via LocalSend")
                 }
             }
             Spacer(Modifier.height(12.dp)); HorizontalDivider(); Spacer(Modifier.height(12.dp))

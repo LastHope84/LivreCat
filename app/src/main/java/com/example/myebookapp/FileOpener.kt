@@ -81,6 +81,42 @@ object FileOpener {
         return buildAttachmentChooser(context, books, kindleEmail = kindleEmail.trim())
     }
 
+    /**
+     * Copies the book (or exports its in-app edits) to a readable cache file
+     * for a LocalSend transfer, with a name the receiver can recognise.
+     */
+    fun prepareLocalSendFile(context: Context, book: BookEntity): File {
+        val dir = File(context.cacheDir, "localsend_outgoing").apply {
+            mkdirs()
+            listFiles()?.forEach { it.delete() }
+        }
+        val ext = book.fileName.substringAfterLast('.', "").takeIf { it.isNotBlank() }
+            ?: book.format.lowercase()
+        var name = book.fileName.ifBlank { "book.$ext" }
+        if (!name.contains('.')) name = "$name.$ext"
+        name = LocalSendProtocol.sanitizeFileName(name)
+        val dest = File(dir, name)
+        val exported = if (book.format == "EPUB" && book.metadataEdited) {
+            val epubName = if (name.lowercase().endsWith(".epub")) name else name.substringBeforeLast('.') + ".epub"
+            val epubDest = File(dir, epubName)
+            runCatching { EpubExporter.export(context, book, epubDest) }.getOrDefault(false) && epubDest.isFile
+        } else false
+        if (!exported) {
+            val srcUri = Uri.parse(book.uriString)
+            val input = if (srcUri.scheme == "file" && srcUri.path != null) {
+                File(srcUri.path!!).inputStream()
+            } else {
+                context.contentResolver.openInputStream(srcUri)
+            } ?: error("Could not read ${book.fileName}")
+            input.use { ins ->
+                dest.outputStream().buffered().use { out -> ins.copyTo(out) }
+            }
+        }
+        return if (exported) {
+            File(dir, if (name.lowercase().endsWith(".epub")) name else name.substringBeforeLast('.') + ".epub")
+        } else dest
+    }
+
     private fun buildAttachmentChooser(
         context: Context,
         books: List<BookEntity>,

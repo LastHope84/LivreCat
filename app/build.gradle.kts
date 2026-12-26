@@ -94,6 +94,7 @@ dependencies {
         implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     }
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // Pinned rather than the BOM: material3 1.4.0 adds sheetGesturesEnabled,
     // and Compose 1.8 core is the line our Kotlin 2.1 compiler supports.

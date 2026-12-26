@@ -53,6 +53,7 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
 - **Metadata and covers** written into the EPUB, so the corrected file is the one you keep.
 - **Create a new EPUB**: under **New & import → New EPUB file**, write chapters in a small Markdown-like editor, pick a cover and language, tweak the stylesheet before saving, and add a real EPUB to the library.
 - **Article → EPUB** (off by default): under **New & import**, **Article import** takes a Wikipedia/Wikivoyage/Wikibooks/Wikisource page or ordinary article/recipe, and **RSS feed** takes a feed; both save offline EPUBs with images, with local declarative site recipes and feed deduplication. No crawling, login or paywall bypass, and no network activity while switched off.
+- **LocalSend** (off by default): send a book to a nearby LocalSend device or receive books straight into your library from LocalSend on a PC or phone, over the same Wi-Fi using the LocalSend v2.2 protocol with certificate-based encryption. No account, no internet, no background listener; active only while its screen is open.
 
 ### Library
 
@@ -90,6 +91,8 @@ LivreCat appears in the Android share sheet for any shared file and works out bo
   word. Translation runs on the device after a language pack is downloaded on request.
 - Article → EPUB is off by default and makes no requests while off. When enabled, only the link or
   feed you tap Fetch on is requested, one at a time; no crawling, logins or paywall bypass.
+- LocalSend is off by default and opens no listener or multicast socket while off. When enabled, it
+  talks only to devices on the same local Wi-Fi and only while a LocalSend screen is open.
 - A backup file contains library details, settings and your Kindle email address. Keep it safe.
 
 ## Limitations

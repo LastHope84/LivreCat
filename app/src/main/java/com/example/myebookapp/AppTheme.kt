@@ -97,6 +97,7 @@ object ThemePrefs {
     private const val KEY_PDF_ROTATION = "pdf_rotation_"
     private const val KEY_ADVANCED_EDITING = "advanced_book_editing"
     private const val KEY_ARTICLE_TO_EPUB = "article_to_epub_enabled"
+    private const val KEY_LOCALSEND = "localsend_enabled"
     private const val KEY_TUTORIAL_SEEN = "first_run_tutorial_seen"
     private const val KEY_EMPTY_STARTER_DISMISSED = "empty_library_starter_dismissed"
     private const val KEY_LIBRARY_TIP_SEEN = "library_tip_seen"
@@ -173,6 +174,19 @@ object ThemePrefs {
     fun saveArticleToEpubEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_ARTICLE_TO_EPUB, enabled).apply()
+    }
+
+    /**
+     * LocalSend send/receive is opt-in. While it is off, its menu entries are
+     * hidden and the app opens no local-network listener or multicast socket.
+     */
+    fun isLocalSendEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_LOCALSEND, false)
+
+    fun saveLocalSendEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_LOCALSEND, enabled).apply()
     }
 
     fun hasSeenTutorial(context: Context): Boolean =

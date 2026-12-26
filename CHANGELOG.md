@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.2.0]
+### Added
+- **LocalSend support (off by default).** Turn it on in Settings → Additional features → Enable LocalSend; New & import then gains **Receive via LocalSend** and book details gain **Send via LocalSend**. Receive opens a temporary LocalSend v2.2 HTTPS endpoint and announces LivreCat on the local Wi-Fi: open LocalSend on a PC or phone, pick LivreCat, accept the prompt in LivreCat (sender, file names and sizes are shown), and the books are imported through the normal pipeline (TXT/HTML/FB2/DOC/DOCX/RTF/ODT still convert to EPUB; temporary copies are removed). Send discovers LocalSend devices on the same Wi-Fi, sends the selected book over the LocalSend protocol, handles a receiver PIN prompt, and exports in-app edited EPUBs with those edits. The app generates and keeps a local RSA-2048 self-signed identity, uses LocalSend's certificate fingerprint identity with mutual TLS, pins the receiver's certificate, verifies uploads by size and SHA-256, allows one transfer at a time, and never listens, announces or contacts the internet except while a LocalSend screen is open. Works with current LocalSend releases; guest Wi-Fi or client isolation can block discovery. No account, no background service.
+### Tests
+- New JVM tests cover protocol messages, filename/MIME helpers, certificate generation and persistence, and an end-to-end register + prepare-upload + upload transfer over mutual TLS between the app's own LocalSend server and client; new Python guardrails cover the off-by-default gate, permissions, endpoints, verification and guide wording; the 464-test Python suite passes.
+
 ## [2.1.2]
 ### Changed
 - **New & import section in the library menu.** Creating and importing new books now has its own collapsible section, expanded by default, separate from folder scanning: **New EPUB file** (the book editor), **Article import** (one web article, recipe or Wikimedia page) and **RSS feed** (an RSS/Atom feed). Article import and RSS feed appear when Article → EPUB is enabled in Settings; **Add & scan** keeps Add folder, Add file, Manage folders and Rescan folders. Article import and RSS feed now open their own titled screens and point out when the pasted link is the other kind (a web page in RSS feed, or a feed in Article import); sharing a web link still chooses the right screen automatically.

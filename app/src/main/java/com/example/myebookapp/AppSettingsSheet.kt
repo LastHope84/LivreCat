@@ -59,6 +59,7 @@ fun AppSettingsBottomSheet(
     onReadingStats: () -> Unit = {},
     onReplayTutorial: () -> Unit = {},
     onArticleToEpubChange: (Boolean) -> Unit = {},
+    onLocalSendChange: (Boolean) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -90,6 +91,7 @@ fun AppSettingsBottomSheet(
     var advancedEditing by remember { mutableStateOf(ThemePrefs.isAdvancedBookEditingEnabled(context)) }
     var pdfMetadata by remember { mutableStateOf(ThemePrefs.isPdfMetadataEnabled(context)) }
     var articleToEpub by remember { mutableStateOf(ThemePrefs.isArticleToEpubEnabled(context)) }
+    var localsendEnabled by remember { mutableStateOf(ThemePrefs.isLocalSendEnabled(context)) }
     var pdfRefreshStatus by remember { mutableStateOf<String?>(null) }
     var pdfRefreshing by remember { mutableStateOf(false) }
 
@@ -327,6 +329,33 @@ fun AppSettingsBottomSheet(
                                                         ThemePrefs.saveArticleToEpubEnabled(context, it)
                                                         articleToEpub = ThemePrefs.isArticleToEpubEnabled(context)
                                                         onArticleToEpubChange(articleToEpub)
+                                                    }
+                                                )
+                                            }
+
+                                            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                                            SectionLabel("LocalSend")
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text("Enable LocalSend", style = MaterialTheme.typography.bodyLarge)
+                                                    Text(
+                                                        "Adds Receive via LocalSend to New & import and Send via LocalSend to book details. " +
+                                                            "Transfers go directly over the same Wi-Fi with LocalSend devices; nothing listens or announces except while a LocalSend screen is open. " +
+                                                            "Off by default; while off it is hidden and opens no local network sockets.",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                Switch(
+                                                    checked = localsendEnabled,
+                                                    onCheckedChange = {
+                                                        ThemePrefs.saveLocalSendEnabled(context, it)
+                                                        localsendEnabled = ThemePrefs.isLocalSendEnabled(context)
+                                                        onLocalSendChange(localsendEnabled)
                                                     }
                                                 )
                                             }
@@ -613,7 +642,7 @@ fun AppSettingsBottomSheet(
                                 Column(Modifier.weight(1f)) {
                                     Text("Additional features", style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        "Read aloud, offline translation, Article → EPUB, book editor, PDF details, Send to Kindle",
+                                        "Read aloud, offline translation, Article → EPUB, LocalSend, book editor, PDF details, Send to Kindle",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

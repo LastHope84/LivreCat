@@ -98,6 +98,12 @@ Implemented in 2.1.0, with the two-page welcome in 2.1.1 and the separate New & 
   empty-library starter card and once-only contextual tips. Replayable from
   Settings, never blocking, no new permissions or dependencies.
 
+### v2.2 — LocalSend support (requested 2026-12-26)
+- Opt-in LocalSend v2.2 sender and receiver (New & import → Receive via LocalSend;
+  book details → Send via LocalSend), mutual TLS with a local device identity,
+  one transfer at a time, only active while its screen is open. In testing via
+  experimental builds; v2.0.8 remains the stable release.
+
 ### Maybe pile (not scheduled)
 - **Cloud sync** between devices — Rhea is unsure whether she wants it; if it
   ever happens it must stay optional (no mandatory account or forced cloud),

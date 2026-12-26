@@ -307,6 +307,9 @@ var showArticleToEpub by remember { mutableStateOf(false) }
 var articleInitialUrl by remember { mutableStateOf("") }
 var articleMode by remember { mutableStateOf(ArticleInputMode.AUTO) }
 var articleToEpubEnabled by remember { mutableStateOf(ThemePrefs.isArticleToEpubEnabled(ctx)) }
+var localsendEnabled by remember { mutableStateOf(ThemePrefs.isLocalSendEnabled(ctx)) }
+var showLocalSendReceive by remember { mutableStateOf(false) }
+var localSendBook by remember { mutableStateOf<BookEntity?>(null) }
 LaunchedEffect(MainActivity.pendingArticleUrl) {
     val pending = MainActivity.pendingArticleUrl
     if (pending != null) {
@@ -1017,6 +1020,9 @@ if (newExpanded) {
         NavigationDrawerItem(label={Text("Article import")}, selected=false, onClick={scp.launch{drw.close()}; articleInitialUrl=""; articleMode=ArticleInputMode.ARTICLE; showArticleToEpub=true})
         NavigationDrawerItem(label={Text("RSS feed")}, selected=false, onClick={scp.launch{drw.close()}; articleInitialUrl=""; articleMode=ArticleInputMode.FEED; showArticleToEpub=true})
     }
+    if (localsendEnabled) {
+        NavigationDrawerItem(label={Text("Receive via LocalSend")}, selected=false, onClick={scp.launch{drw.close()}; showLocalSendReceive=true})
+    }
 }
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
 DrawerSectionHeader("Add & scan", addExpanded) { addExpanded = !addExpanded }
@@ -1274,6 +1280,7 @@ if (showSet) AppSettingsBottomSheet(
     { showSet = false; showStats = true },
     { showSet = false; showTutorial = true },
     { articleToEpubEnabled = it },
+    { localsendEnabled = it },
     { showSet = false }
 )
 if (showTutorial) WelcomeTutorialDialog(
@@ -1325,6 +1332,15 @@ if (showArticleToEpub) ArticleToEpubDialog(
         Toast.makeText(ctx, "Added $added to your library.$suffix", Toast.LENGTH_LONG).show()
     }
 )
+if (showLocalSendReceive) LocalSendReceiveDialog(
+    onDismiss = { showLocalSendReceive = false }
+)
+localSendBook?.let { sendingBook ->
+    LocalSendSendDialog(
+        book = sendingBook,
+        onDismiss = { localSendBook = null }
+    )
+}
 if (showVisibility) AlertDialog(
     onDismissRequest={showVisibility=false},
     title={Text("Converted original visibility")},
@@ -1547,7 +1563,10 @@ onDeleteFile = { selB = null; deleteFileBook = b },
 quoteCount = quoteCount,
 onQuotes = { selB = null; quotesBook = b },
 bookmarkCount = bookmarkCount,
-onBookmarks = { selB = null; bookmarksBook = b }
+onBookmarks = { selB = null; bookmarksBook = b },
+onLocalSend = if (localsendEnabled) {
+    { selB = null; localSendBook = b }
+} else null
 )
 }
 }
