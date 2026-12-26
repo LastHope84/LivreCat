@@ -121,6 +121,8 @@ class PdfAnnotationWiringTest(unittest.TestCase):
             'PdfAnnotationCodec.decode(it)',
             'PdfTextSource.textFile(context, book.uriString, book.fileSize, book.lastModified)',
             'suspend fun prepareShareIntent', 'suspend fun prepareKindleEmailIntent',
+            'suspend fun prepareLocalSendFile',
+            'PdfAnnotationExport.export(context, source, annotations, pdfDest)',
         ):
             self.assertIn(token, FILEOPENER)
         for token in (
@@ -161,6 +163,7 @@ class PdfAnnotationWiringTest(unittest.TestCase):
             self.assertIn('Eraser removes', text)
             self.assertIn('travel in backups', text)
             self.assertIn('annotated copy', text)
+            self.assertIn('LocalSend', text)
         self.assertIn('PDF annotations', README)
         self.assertIn('PDF annotations', CHANGELOG)
         self.assertIn('v2.3.0', ROADMAP)

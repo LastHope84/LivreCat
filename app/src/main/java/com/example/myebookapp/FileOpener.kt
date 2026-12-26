@@ -82,10 +82,11 @@ object FileOpener {
     }
 
     /**
-     * Copies the book (or exports its in-app edits) to a readable cache file
-     * for a LocalSend transfer, with a name the receiver can recognise.
+     * Copies the book (or exports its in-app edits and PDF annotations) to a
+     * readable cache file for a LocalSend transfer, with a name the receiver
+     * can recognise.
      */
-    fun prepareLocalSendFile(context: Context, book: BookEntity): File {
+    suspend fun prepareLocalSendFile(context: Context, book: BookEntity): File {
         val dir = File(context.cacheDir, "localsend_outgoing").apply {
             mkdirs()
             listFiles()?.forEach { it.delete() }
@@ -101,20 +102,40 @@ object FileOpener {
             val epubDest = File(dir, epubName)
             runCatching { EpubExporter.export(context, book, epubDest) }.getOrDefault(false) && epubDest.isFile
         } else false
-        if (!exported) {
-            val srcUri = Uri.parse(book.uriString)
-            val input = if (srcUri.scheme == "file" && srcUri.path != null) {
-                File(srcUri.path!!).inputStream()
-            } else {
-                context.contentResolver.openInputStream(srcUri)
-            } ?: error("Could not read ${book.fileName}")
-            input.use { ins ->
-                dest.outputStream().buffered().use { out -> ins.copyTo(out) }
+        if (exported) {
+            return File(dir, if (name.lowercase().endsWith(".epub")) name else name.substringBeforeLast('.') + ".epub")
+        }
+        // A PDF with annotations sends an annotated copy; the library file
+        // itself stays exactly as it was.
+        if (book.format == "PDF") {
+            val annotations = AppDatabase.getInstance(context).bookDao()
+                .getPdfAnnotationsForBookOnce(book.id)
+                .mapNotNull { PdfAnnotationCodec.decode(it) }
+            if (annotations.isNotEmpty()) {
+                val pdfDest = if (name.lowercase().endsWith(".pdf")) dest else File(dir, name.substringBeforeLast('.') + ".pdf")
+                val source = runCatching {
+                    PdfTextSource.textFile(context, book.uriString, book.fileSize, book.lastModified)
+                }.getOrNull()
+                if (source != null &&
+                    PdfAnnotationExport.export(context, source, annotations, pdfDest) &&
+                    pdfDest.isFile
+                ) {
+                    if (pdfDest != dest) dest.delete()
+                    return pdfDest
+                }
+                pdfDest.delete()
             }
         }
-        return if (exported) {
-            File(dir, if (name.lowercase().endsWith(".epub")) name else name.substringBeforeLast('.') + ".epub")
-        } else dest
+        val srcUri = Uri.parse(book.uriString)
+        val input = if (srcUri.scheme == "file" && srcUri.path != null) {
+            File(srcUri.path!!).inputStream()
+        } else {
+            context.contentResolver.openInputStream(srcUri)
+        } ?: error("Could not read ${book.fileName}")
+        input.use { ins ->
+            dest.outputStream().buffered().use { out -> ins.copyTo(out) }
+        }
+        return dest
     }
 
     private suspend fun buildAttachmentChooser(

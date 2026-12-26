@@ -104,9 +104,9 @@ Implemented in 2.1.0, with the two-page welcome in 2.1.1 and the separate New & 
   shapes, eraser, colour and size choices, undo, and page navigation while
   annotating. Annotations are saved per book and page, follow page rotation,
   and travel in backups.
-- Share and Send to Kindle export an annotated copy (vector content appended
-  with PDFBox), leaving the original PDF untouched; if export fails the
-  original file is shared. In testing via experimental builds; v2.0.8 remains
+- Share, Send to Kindle and LocalSend export an annotated copy (vector content
+  appended with PDFBox), leaving the original PDF untouched; if export fails
+  the original file is shared or sent. In testing via experimental builds; v2.0.8 remains
   the stable release.
 
 ### v2.2.2 — Large ZIP bundles and large EPUBs

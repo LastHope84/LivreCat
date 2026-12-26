@@ -3,6 +3,10 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.1]
+### Fixed
+- **LocalSend sends annotated PDFs.** Sending a PDF through **Send via LocalSend** now writes its annotations into a copy before transfer, just like Share and Send to Kindle, so the receiver gets the annotated PDF while the library file and original stay untouched. If the annotated copy cannot be prepared, the original PDF is sent instead. Edited EPUBs were already sent with their edits.
+
 ## [2.3.0]
 ### Added
 - **PDF annotations.** A new pencil button in the PDF reader opens an annotation toolbar: freehand Pen (finger or stylus), broad translucent Marker, Text boxes (tap to place, tap existing text to edit or delete), Box, Oval and Arrow shapes drawn by dragging, and an Eraser that removes whichever annotation you tap. Pick from seven colours and S/M/L for stroke or text size; Undo reverses the last change and ‹ › turn pages without leaving the tool. Annotations are stored per book and page in the library, follow the page's Rotate page 90° setting, stay visible and editable when the PDF is reopened, and travel in backups.

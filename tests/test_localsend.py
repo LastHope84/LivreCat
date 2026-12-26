@@ -171,9 +171,11 @@ class LocalSendTest(unittest.TestCase):
         self.assertIn('file.tempFile.delete()', DIALOGS)
 
     def test_book_file_is_prepared_and_edited_epubs_are_exported(self):
-        for token in ('fun prepareLocalSendFile(context: Context, book: BookEntity): File',
+        for token in ('suspend fun prepareLocalSendFile(context: Context, book: BookEntity): File',
                       'localsend_outgoing', 'book.metadataEdited',
                       'EpubExporter.export(context, book, epubDest)',
+                      'PdfAnnotationExport.export(context, source, annotations, pdfDest)',
+                      'getPdfAnnotationsForBookOnce(book.id)',
                       'LocalSendProtocol.sanitizeFileName(name)'):
             self.assertIn(token, FILEOPENER)
 

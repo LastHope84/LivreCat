@@ -35,7 +35,7 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
   rotation** for sideways scans (remembered per book), and a screen-orientation choice.
 - **PDF annotations**: pen and highlighter handwriting, text boxes, boxes, ovals and arrows, with
   colours, sizes, eraser and undo. Saved per book and page, included in backups, and written into
-  the shared or Kindle copy without touching the original PDF.
+  the shared, Kindle or LocalSend copy without touching the original PDF.
 - **CBZ and CBR comics**: swiping, tap zones, pinch and double-tap zoom, a page slider and a
   remembered right-to-left mode for manga.
 - **Highlights** with colours, notes and a place to reopen them; drag to stretch a PDF selection.
