@@ -352,7 +352,9 @@ internal object LocalSendProtocol {
         val detail = body.trim().take(200).takeIf { it.isNotEmpty() && !it.startsWith("{") && !it.startsWith("<") }
         return when (code) {
             401 -> "The receiver asks for a PIN (or the PIN is wrong)."
-            403 -> detail ?: "The receiver declined the transfer."
+            403 -> if (detail == null || detail.equals("Rejected", ignoreCase = true)) {
+                "The receiver declined the transfer."
+            } else detail
             409 -> "The receiver is busy with another transfer."
             429 -> "The receiver is receiving too many requests right now."
             422 -> "The file did not arrive intact (checksum mismatch)."
