@@ -48,4 +48,13 @@ class BookBundleTest {
             BookBundle.downloadsFolder("Archive", listOf("series", "deep", "book.epub"))
         )
     }
+
+    @Test fun largeEpubBundlesFitWithinFreeSpace() {
+        val mb = 1024L * 1024
+        val bundle = 750L * mb
+        assertEquals(null, BookBundle.extractionError(150L * mb, bundle, 4L * 1024 * mb))
+        assertTrue(BookBundle.extractionError(150L * mb, bundle, 800L * mb)!!.contains("Not enough free space"))
+        assertTrue(BookBundle.extractionError(5L * 1024 * mb, 5L * 1024 * mb, 64L * 1024 * mb)!!.contains("One of the EPUB"))
+        assertTrue(BookBundle.extractionError(150L * mb, 17L * 1024 * mb, 64L * 1024 * mb)!!.contains("too large to extract"))
+    }
 }

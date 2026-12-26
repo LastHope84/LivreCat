@@ -9,6 +9,10 @@ import java.util.Locale
  * relative paths for extracted files and their Downloads copies.
  */
 internal object BookBundle {
+    const val MAX_EPUB_BYTES = 4L * 1024 * 1024 * 1024
+    const val MAX_TOTAL_BYTES = 16L * 1024 * 1024 * 1024
+    const val MIN_FREE_SPACE_BYTES = 128L * 1024 * 1024
+
     private val UNSAFE = Regex("[\\\\/:*?\"<>|\\x00-\\x1F]")
     // Android and browsers rename a second download of the same file
     // "Name (1).zip"; that should still find the shelf made by the first copy.
@@ -61,5 +65,21 @@ internal object BookBundle {
     fun downloadsFolder(archiveFolder: String, parts: List<String>): List<String> {
         if (parts.size <= 1) return listOf(archiveFolder)
         return listOf(archiveFolder) + parts.dropLast(1)
+    }
+
+    /**
+     * Null while an EPUB of [epubBytes] and a running total of [totalBytes]
+     * still fit; otherwise the message to show. The fixed ceilings are only a
+     * guard against absurdly large archives; the real limit is the device's
+     * free space, keeping [MIN_FREE_SPACE_BYTES] in reserve.
+     */
+    fun extractionError(epubBytes: Long, totalBytes: Long, usableBytes: Long): String? = when {
+        epubBytes > MAX_EPUB_BYTES ->
+            "One of the EPUB files is too large to extract from this ZIP archive."
+        totalBytes > MAX_TOTAL_BYTES ->
+            "This ZIP archive is too large to extract."
+        usableBytes <= MIN_FREE_SPACE_BYTES || totalBytes > usableBytes - MIN_FREE_SPACE_BYTES ->
+            "Not enough free space to extract this ZIP archive. Free up some space and try again."
+        else -> null
     }
 }

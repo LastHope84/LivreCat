@@ -212,6 +212,7 @@ object ExternalImport {
         val archiveDir = File(File(context.filesDir, "imports").apply { mkdirs() }, "archives").apply { mkdirs() }
             .let { File(it, archiveFolder).apply { mkdirs() } }
         val canonicalRoot = archiveDir.canonicalPath + File.separator
+        val freeBytes = archiveDir.usableSpace
         val extracted = ArrayList<Pair<File, List<String>>>()
         var totalBytes = 0L
         val source = openRaw(context, uri)
@@ -230,18 +231,23 @@ object ExternalImport {
                                     if (target.canonicalPath.startsWith(canonicalRoot)) {
                                         target.parentFile?.mkdirs()
                                         var size = 0L
-                                        target.outputStream().buffered().use { out ->
-                                            val buffer = ByteArray(32 * 1024)
-                                            while (true) {
-                                                val read = zip.read(buffer)
-                                                if (read <= 0) break
-                                                size += read
-                                                totalBytes += read
-                                                if (size > 128L * 1024 * 1024 || totalBytes > 512L * 1024 * 1024) {
-                                                    throw IllegalStateException("This ZIP archive is too large to extract.")
+                                        try {
+                                            target.outputStream().buffered().use { out ->
+                                                val buffer = ByteArray(32 * 1024)
+                                                while (true) {
+                                                    val read = zip.read(buffer)
+                                                    if (read <= 0) break
+                                                    size += read
+                                                    totalBytes += read
+                                                    BookBundle.extractionError(size, totalBytes, freeBytes)?.let {
+                                                        throw IllegalStateException(it)
+                                                    }
+                                                    out.write(buffer, 0, read)
                                                 }
-                                                out.write(buffer, 0, read)
                                             }
+                                        } catch (e: Exception) {
+                                            target.delete()
+                                            throw e
                                         }
                                         if (size > 0) extracted += target to parts else target.delete()
                                     }

@@ -798,15 +798,21 @@ class ReaderActivity : FragmentActivity() {
         lifecycleScope.launch {
             val openResult = withContext(Dispatchers.IO) {
                 runCatching {
-                    val tempFile = File(cacheDir, "current_book.epub")
-                    val inputStream = if (bookUri.scheme == "file") {
-                        bookUri.path?.let { File(it).inputStream() }
+                    // App-owned and created files are already readable files:
+                    // use them directly so a large EPUB is not duplicated in cache.
+                    val readableUri = if (bookUri.scheme == "file") {
+                        val bookFile = bookUri.path?.let { File(it) }?.takeIf { it.isFile }
+                            ?: error("Permission expired or file moved — please pick this book again.")
+                        runCatching { File(cacheDir, "current_book.epub").delete() }
+                        Uri.fromFile(bookFile)
                     } else {
-                        contentResolver.openInputStream(bookUri)
-                    } ?: error("Permission expired or file moved — please pick this book again.")
-
-                    inputStream.use { input ->
-                        tempFile.outputStream().use { output -> input.copyTo(output) }
+                        val tempFile = File(cacheDir, "current_book.epub")
+                        val inputStream = contentResolver.openInputStream(bookUri)
+                            ?: error("Permission expired or file moved — please pick this book again.")
+                        inputStream.use { input ->
+                            tempFile.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        Uri.fromFile(tempFile)
                     }
 
                     val dao = AppDatabase.getInstance(this@ReaderActivity).bookDao()
@@ -836,7 +842,7 @@ class ReaderActivity : FragmentActivity() {
                     dao.touchOpened(bookUri.toString(), now)
                     BookHistoryStore.touchOpened(this@ReaderActivity, bookUri.toString())
 
-                    val url = AbsoluteUrl(Uri.fromFile(tempFile).toString())
+                    val url = AbsoluteUrl(readableUri.toString())
                         ?: error("Invalid book file URL.")
 
                     val httpClient = DefaultHttpClient()

@@ -3,6 +3,13 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.2.2]
+### Fixed
+- **Large ZIP bundles of EPUBs now import.** The bundle extractor had a fixed 512 MB total and 128 MB per-EPUB cap, so a 700+ MB archive of EPUBs with subfolders was refused with “This ZIP archive is too large to extract.” Extraction now streams entries and checks the phone's free space (keeping a small reserve), with only a 4 GB per-EPUB / 16 GB total safety ceiling. If space runs out, it reports how to fix it instead of failing mid-write. Subfolders, custom shelf names and Downloads/MyEbookApp copies are unchanged.
+- **Large EPUBs open without a second cache copy.** The EPUB reader used to copy the whole book into its cache before opening it even when the book was already an app-stored file; large books could run out of space. It now opens app-stored and created EPUBs directly and clears any old cached copy, while content-URI books keep the safe cache path.
+### Tests
+- New JVM tests cover the extraction space/ceiling helper; Python guardrails check the streaming path, free-space check, reader direct-open path and guide wording; the 472-test Python suite passes.
+
 ## [2.2.1]
 ### Added
 - **Created shelf and folder for new EPUBs.** Books made with New & import → New EPUB file now get a dedicated **Created** shelf above the library shelf sections, shown as soon as one exists, and their Downloads copy goes to **Downloads/MyEbookApp/Created** instead of mixing with other imports. They remain ordinary EPUBs, so they still appear under EPUB, All Books and search, and Created sorts, searches and supports the A–Z rail like other shelves.

@@ -19,14 +19,18 @@ class ZipBundleTest(unittest.TestCase):
     def test_bundle_detection_and_safe_paths(self):
         self.assertIn('internal object BookBundle', BUNDLE)
         for token in ('fun shelfName(', 'fun folderName(', 'fun safeRelativeParts(',
-                      'fun epubEntries(', 'fun downloadsFolder('):
+                      'fun epubEntries(', 'fun downloadsFolder(',
+                      'fun extractionError(', 'MAX_EPUB_BYTES', 'MAX_TOTAL_BYTES',
+                      'MIN_FREE_SPACE_BYTES'):
             self.assertIn(token, BUNDLE)
         self.assertIn('__MACOSX', BUNDLE)
         self.assertIn('startsWith(".")', BUNDLE)
         self.assertIn('it == ".."', BUNDLE)
+        self.assertIn('Not enough free space to extract this ZIP archive', BUNDLE)
         unit = (ROOT / 'app/src/test/java/com/example/myebookapp/BookBundleTest.kt').read_text()
         for name in ('findsEpubEntriesAndSkipsJunk', 'rejectsTraversalAndHiddenPaths',
-                     'shelfAndFolderNamesAreSafe', 'downloadsCopyKeepsNestedFoldersUnderArchiveFolder'):
+                     'shelfAndFolderNamesAreSafe', 'downloadsCopyKeepsNestedFoldersUnderArchiveFolder',
+                     'largeEpubBundlesFitWithinFreeSpace'):
             self.assertIn(name, unit)
 
     def test_import_extracts_epubs_and_creates_custom_shelf(self):
@@ -34,10 +38,20 @@ class ZipBundleTest(unittest.TestCase):
                       'BookBundle.epubEntries(', 'ZipInputStream', 'imports/archives' if False else '"archives"',
                       'CustomShelf(name = shelfName)', 'addBooksToCustomShelf',
                       'createCustomShelf', 'ImportCopies.save(context, file, BookBundle.downloadsFolder',
-                      'This ZIP archive is too large to extract.'):
+                      'archiveDir.usableSpace', 'BookBundle.extractionError('):
             self.assertIn(token, IMPORT)
         self.assertIn('ImportBatch', IMPORT)
         self.assertIn('epubNames', IMPORT)
+        # A bundle is limited by free storage, not a fixed 512 MB cap.
+        self.assertNotIn('totalBytes > 512L * 1024 * 1024', IMPORT)
+        self.assertNotIn('size > 128L * 1024 * 1024', IMPORT)
+
+    def test_large_epubs_use_the_file_directly_instead_of_a_cache_copy(self):
+        reader = (SRC / 'ReaderActivity.kt').read_text()
+        self.assertIn('use them directly so a large EPUB is not duplicated in cache', reader)
+        self.assertIn('runCatching { File(cacheDir, "current_book.epub").delete() }', reader)
+        self.assertIn('val readableUri = if (bookUri.scheme == "file")', reader)
+        self.assertIn('AbsoluteUrl(readableUri.toString())', reader)
 
     def test_shared_downloads_resolve_broken_extensions(self):
         for token in ('private fun resolveExtension(', 'private fun sniffExtension(',
@@ -75,6 +89,7 @@ class ZipBundleTest(unittest.TestCase):
             self.assertIn('ZIP containing EPUB', text)
             self.assertIn('custom shelf named after', text)
             self.assertIn('Downloads/MyEbookApp', text)
+            self.assertIn('enough free space', text)
         self.assertIn('ZIP (EPUB bundle)', README)
         self.assertIn('ZIP of EPUBs becomes a shelf', CHANGELOG)
         self.assertIn('ZIP of EPUBs as a library shelf', ROADMAP)

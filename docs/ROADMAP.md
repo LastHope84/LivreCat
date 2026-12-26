@@ -98,6 +98,13 @@ Implemented in 2.1.0, with the two-page welcome in 2.1.1 and the separate New & 
   empty-library starter card and once-only contextual tips. Replayable from
   Settings, never blocking, no new permissions or dependencies.
 
+### v2.2.2 — Large ZIP bundles and large EPUBs
+- ZIP bundles of EPUBs are no longer capped at 512 MB total / 128 MB per EPUB:
+  extraction streams entries and checks the phone's free space (with a 4 GB
+  per-EPUB / 16 GB total safety ceiling), and reports low space clearly.
+- The EPUB reader opens app-stored and created files directly instead of
+  copying them into cache first, so large EPUBs open without doubling storage.
+
 ### v2.2.1 — Created shelf for new EPUBs (requested 2026-12-26)
 - Books made with Create a new EPUB get a dedicated **Created** shelf in the
   library (shown once at least one exists) and a dedicated
