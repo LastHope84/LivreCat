@@ -3,11 +3,13 @@ package com.example.myebookapp
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.net.DatagramSocket
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -107,6 +109,36 @@ class LocalSendTest {
         assertTrue(LocalSendProtocol.errorMessageForStatus(403, "Rejected").contains("declined"))
         assertTrue(LocalSendProtocol.errorMessageForStatus(422, "").contains("checksum"))
         assertTrue(LocalSendProtocol.fileSizeText(1_500_000).contains("MB"))
+    }
+
+    @Test fun discoverySocketUsesUnboundConstructorAndBindsRequestedPort() {
+        val probe = DatagramSocket(0)
+        val freePort = probe.localPort
+        probe.close()
+        val socket = openLocalSendDiscoverySocket(freePort)
+        try {
+            assertTrue(socket.isBound)
+            assertEquals(freePort, socket.localPort)
+            socket.timeToLive = 1
+        } finally {
+            socket.close()
+        }
+    }
+
+    @Test fun discoverySocketFallsBackWhenPreferredPortIsTaken() {
+        val holder = DatagramSocket(0)
+        val taken = holder.localPort
+        try {
+            val fallback = openLocalSendDiscoverySocket(taken)
+            try {
+                assertTrue(fallback.isBound)
+                assertNotEquals(taken, fallback.localPort)
+            } finally {
+                fallback.close()
+            }
+        } finally {
+            holder.close()
+        }
     }
 
     @Test fun identityGeneratesAValidSelfSignedCertificateAndPersists() {

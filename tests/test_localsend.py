@@ -145,6 +145,9 @@ class LocalSendTest(unittest.TestCase):
             'release()', 'joinGroup', 'announce()',
             'multicastAnnouncementJson', 'onAnnouncement', 'onDevice',
             'socket?.close()', 'running.getAndSet(false)',
+            'openLocalSendDiscoverySocket',
+            'MulticastSocket(null as SocketAddress?)',
+            'attempt(0)',
         ):
             self.assertIn(token, DISCOVERY)
         self.assertIn('DisposableEffect(Unit)', DIALOGS)
@@ -199,7 +202,9 @@ class LocalSendTest(unittest.TestCase):
         for token in ('class LocalSendTest', 'announcementAndRegisterMessagesUseProtocolV22',
                       'prepareUploadRoundTripsFilesAndTokens',
                       'identityGeneratesAValidSelfSignedCertificateAndPersists',
-                      'serverAndClientCompleteARegisterAndTransferOverMutualTls'):
+                      'serverAndClientCompleteARegisterAndTransferOverMutualTls',
+            'discoverySocketUsesUnboundConstructorAndBindsRequestedPort',
+            'discoverySocketFallsBackWhenPreferredPortIsTaken'):
             self.assertIn(token, KOTLIN_TEST)
 
 

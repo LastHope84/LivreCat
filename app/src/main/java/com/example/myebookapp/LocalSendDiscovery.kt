@@ -8,8 +8,42 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.MulticastSocket
 import java.net.NetworkInterface
+import java.net.SocketAddress
 import java.net.SocketException
 import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Opens the UDP socket used for LocalSend multicast discovery. MulticastSocket()
+ * binds an ephemeral port immediately, so binding 53317 afterwards throws
+ * "Already bound"; create the socket unbound instead. If another LocalSend app
+ * already holds 53317 without address reuse, fall back to a free port: outgoing
+ * announcements still work and peers can register back over HTTP.
+ */
+internal fun openLocalSendDiscoverySocket(
+    preferredPort: Int = LocalSendProtocol.DEFAULT_PORT
+): MulticastSocket {
+    fun attempt(port: Int): MulticastSocket {
+        val ms = MulticastSocket(null as SocketAddress?)
+        try {
+            ms.reuseAddress = true
+            ms.bind(InetSocketAddress(port))
+            return ms
+        } catch (e: Exception) {
+            runCatching { ms.close() }
+            throw e
+        }
+    }
+    return try {
+        attempt(preferredPort)
+    } catch (preferred: Exception) {
+        if (preferredPort == 0) throw preferred
+        try {
+            attempt(0)
+        } catch (_: Exception) {
+            throw preferred
+        }
+    }
+}
 
 /**
  * LocalSend multicast discovery (224.0.0.167:53317). Only runs while a
@@ -44,9 +78,7 @@ internal class LocalSendDiscovery(
                 acquire()
             }
             val group = InetAddress.getByName(LocalSendProtocol.MULTICAST_GROUP)
-            val ms = MulticastSocket().apply {
-                reuseAddress = true
-                bind(InetSocketAddress(LocalSendProtocol.DEFAULT_PORT))
+            val ms = openLocalSendDiscoverySocket().apply {
                 runCatching { timeToLive = 1 }
             }
             var joined = false

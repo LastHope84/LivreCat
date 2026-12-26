@@ -3,6 +3,10 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.2]
+### Fixed
+- **LocalSend could not start (“already bound”).** The discovery socket was created already bound to an ephemeral UDP port and then tried to bind the LocalSend discovery port 53317, so both **Send via LocalSend** and **Receive via LocalSend** failed with “Could not start LocalSend: already bound.” The socket is now created unbound, binds the LocalSend discovery port normally, and falls back to a free port if another LocalSend app already holds it so announcements and device registration still work. Also makes the 2.3.1 annotated-PDF LocalSend transfer usable end to end.
+
 ## [2.3.1]
 ### Fixed
 - **LocalSend sends annotated PDFs.** Sending a PDF through **Send via LocalSend** now writes its annotations into a copy before transfer, just like Share and Send to Kindle, so the receiver gets the annotated PDF while the library file and original stay untouched. If the annotated copy cannot be prepared, the original PDF is sent instead. Edited EPUBs were already sent with their edits.
