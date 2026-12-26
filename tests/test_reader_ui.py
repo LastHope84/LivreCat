@@ -150,7 +150,7 @@ class PageSliderTest(unittest.TestCase):
     def test_the_controls_stay_while_the_slider_is_dragged(self):
         # Dragging turns pages, and a page change normally hides the controls -
         # which made the bar vanish under the finger.
-        self.assertIn('if (!sliderDragging && !justSeeked) chromeVisible = false', PAGE)
+        self.assertIn('if (!sliderDragging && !justSeeked && annotationTool == null) chromeVisible = false', PAGE)
         self.assertIn('val justSeeked = System.currentTimeMillis() - lastSeekAt < 1500', PAGE)
         self.assertIn('!showPagePicker && !sliderDragging', PAGE)
         self.assertIn('onDraggingChange(true)', PAGE)
@@ -444,7 +444,7 @@ class PdfSelectionTest(unittest.TestCase):
 
     def test_the_ends_of_a_selection_are_drawn_as_handles(self):
         self.assertIn('Handles at both ends', PAGE)
-        self.assertEqual(PAGE.count('drawCircle('), 2)
+        self.assertEqual(PAGE.count('color = Color(0xFF3B82F6)'), 2)
 
 
 if __name__ == '__main__':

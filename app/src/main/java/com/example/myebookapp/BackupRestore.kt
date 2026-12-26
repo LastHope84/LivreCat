@@ -40,7 +40,7 @@ data class RestoreSummary(
 /**
  * A backup is a plain .zip:
  *  - manifest.json: format, schema version, date, app version, whether books are included
- *  - library.json: books, shelves, shelf membership, conversion links and saved quotes
+ *  - library.json: books, shelves, shelf membership, conversion links, quotes, bookmarks and PDF annotations
  *  - prefs.json: app settings
  *  - covers/ and covers_export/: app-generated cover images
  *  - books/imports/, books/converted_epubs/ and books/created_epubs/: optional app-owned book files
@@ -76,6 +76,7 @@ object BackupRestore {
         val links = dao.getAllConversionLinksOnce()
         val quotes = dao.getAllQuotesOnce()
         val bookmarks = dao.getAllBookmarksOnce()
+        val pdfAnnotations = dao.getAllPdfAnnotationsOnce()
         val sessions = dao.getAllReadingSessionsOnce()
         val removedBooks = dao.getRemovedBooks()
 
@@ -86,6 +87,7 @@ object BackupRestore {
             put("conversionLinks", JSONArray().apply { links.forEach { put(it.toJson()) } })
             put("quotes", JSONArray().apply { quotes.forEach { put(it.toJson()) } })
             put("bookmarks", JSONArray().apply { bookmarks.forEach { put(it.toJson()) } })
+            put("pdfAnnotations", JSONArray().apply { pdfAnnotations.forEach { put(it.toJson()) } })
             put("readingSessions", JSONArray().apply { sessions.forEach { put(it.toJson()) } })
             put("removedBooks", JSONArray().apply { removedBooks.forEach { put(it.toJson()) } })
         }
@@ -210,6 +212,9 @@ object BackupRestore {
             val bookmarks = library.optJSONArray("bookmarks").toObjects().mapNotNull { it.toBookmark() }
                 .filter { it.bookId in bookIds }
                 .distinctBy { it.id }
+            val pdfAnnotations = library.optJSONArray("pdfAnnotations").toObjects().mapNotNull { it.toPdfAnnotation() }
+                .filter { it.bookId in bookIds }
+                .distinctBy { it.id }
             val sessions = library.optJSONArray("readingSessions").toObjects().mapNotNull { it.toReadingSession() }
                 .filter { it.bookId in bookIds }
                 .distinctBy { it.id }
@@ -224,6 +229,7 @@ object BackupRestore {
                 dao.deleteAllCustomShelves()
                 dao.deleteAllQuotes()
                 dao.deleteAllBookmarks()
+                dao.deleteAllPdfAnnotations()
                 dao.deleteAllReadingSessions()
                 dao.clearAllRemoved()
                 dao.deleteAllBooks()
@@ -233,6 +239,7 @@ object BackupRestore {
                 if (shelfBooks.isNotEmpty()) dao.restoreShelfBooks(shelfBooks)
                 if (quotes.isNotEmpty()) dao.restoreQuotes(quotes)
                 if (bookmarks.isNotEmpty()) dao.restoreBookmarks(bookmarks)
+                if (pdfAnnotations.isNotEmpty()) dao.restorePdfAnnotations(pdfAnnotations)
                 if (sessions.isNotEmpty()) dao.restoreReadingSessions(sessions)
                 if (removed.isNotEmpty()) dao.restoreRemoved(removed)
             }
@@ -411,6 +418,40 @@ object BackupRestore {
         put("createdAt", createdAt)
         put("note", note ?: JSONObject.NULL)
         put("highlightColor", highlightColor ?: JSONObject.NULL)
+    }
+
+    private fun PdfAnnotationEntity.toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("bookId", bookId)
+        put("pageIndex", pageIndex)
+        put("kind", kind)
+        put("color", color)
+        put("opacity", opacity.toDouble())
+        put("width", width.toDouble())
+        put("dataJson", dataJson)
+        put("createdAt", createdAt)
+    }
+
+    private fun JSONObject.toPdfAnnotation(): PdfAnnotationEntity? {
+        val id = optLong("id", -1L)
+        val bookId = optLong("bookId", -1L)
+        val pageIndex = optInt("pageIndex", -1)
+        val kind = optString("kind", "").trim().uppercase()
+        val dataJson = optString("dataJson", "")
+        if (id <= 0 || bookId <= 0 || pageIndex < 0 || kind.isEmpty() || dataJson.isBlank()) return null
+        val opacity = optDouble("opacity", 1.0).toFloat().coerceIn(0f, 1f)
+        val width = optDouble("width", 0.005).toFloat().coerceAtLeast(0.001f)
+        return PdfAnnotationEntity(
+            id = id,
+            bookId = bookId,
+            pageIndex = pageIndex,
+            kind = kind,
+            color = optInt("color", 0x212121) and 0xFFFFFF,
+            opacity = opacity,
+            width = width,
+            dataJson = dataJson,
+            createdAt = optLong("createdAt", System.currentTimeMillis())
+        )
     }
 
     private fun JSONObject.toQuote(): QuoteEntity? {

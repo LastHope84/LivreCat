@@ -6,10 +6,13 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -17,6 +20,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -36,6 +40,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -43,6 +48,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -85,17 +91,26 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -119,9 +134,13 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URLEncoder
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 class PageReaderActivity : FragmentActivity() {
     companion object {
@@ -439,6 +458,165 @@ private sealed class PageState {
     object Failed : PageState()
 }
 
+private val PDF_ANNOTATION_COLORS = listOf(
+    0xFF212121, 0xFFE53935, 0xFF1E88E5, 0xFF43A047,
+    0xFFFB8C00, 0xFF8E24AA, 0xFFFDD835
+).map { it.toInt() }
+
+private fun annotationWidthFor(tool: PdfAnnotationTool, sizeIndex: Int): Float {
+    val index = sizeIndex.coerceIn(0, 2)
+    return when (tool) {
+        PdfAnnotationTool.HIGHLIGHTER -> floatArrayOf(0.014f, 0.024f, 0.036f)[index]
+        PdfAnnotationTool.TEXT -> floatArrayOf(0.018f, 0.026f, 0.036f)[index]
+        else -> floatArrayOf(0.003f, 0.006f, 0.010f)[index]
+    }
+}
+
+private fun annotationOpacityFor(tool: PdfAnnotationTool): Float =
+    if (tool == PdfAnnotationTool.HIGHLIGHTER) 0.35f else 1f
+
+private fun annotationKindFor(tool: PdfAnnotationTool): PdfAnnotationKind = when (tool) {
+    PdfAnnotationTool.PEN -> PdfAnnotationKind.INK
+    PdfAnnotationTool.HIGHLIGHTER -> PdfAnnotationKind.HIGHLIGHT
+    PdfAnnotationTool.TEXT -> PdfAnnotationKind.TEXT
+    PdfAnnotationTool.RECT -> PdfAnnotationKind.RECT
+    PdfAnnotationTool.ELLIPSE -> PdfAnnotationKind.ELLIPSE
+    PdfAnnotationTool.ARROW -> PdfAnnotationKind.ARROW
+    PdfAnnotationTool.ERASER -> PdfAnnotationKind.INK
+}
+
+private sealed interface PdfAnnotationUndo {
+    data class Added(val entity: PdfAnnotationEntity) : PdfAnnotationUndo
+    data class Deleted(val entity: PdfAnnotationEntity) : PdfAnnotationUndo
+    data class Edited(val before: PdfAnnotationEntity, val after: PdfAnnotationEntity) : PdfAnnotationUndo
+}
+
+private data class PendingPdfText(
+    val pageIndex: Int,
+    val x: Float,
+    val y: Float,
+    val rotation: Int,
+    val color: Int,
+    val opacity: Float,
+    val width: Float,
+    val initial: String,
+    val existing: PdfAnnotation?
+)
+
+private fun annotationTint(color: Int, opacity: Float): Color =
+    Color((0xFF shl 24) or (color and 0xFFFFFF)).copy(alpha = opacity.coerceIn(0f, 1f))
+
+private fun DrawScope.drawPdfStrokes(
+    paths: List<List<PdfPoint>>,
+    color: Color,
+    opacity: Float,
+    widthPx: Float,
+    mapPoint: (PdfPoint) -> Offset
+) {
+    val tint = color.copy(alpha = opacity.coerceIn(0f, 1f))
+    val stroke = widthPx.coerceAtLeast(1f)
+    for (path in paths) {
+        if (path.isEmpty()) continue
+        if (path.size == 1) {
+            drawCircle(tint, radius = max(stroke * 0.5f, 1f), center = mapPoint(path[0]))
+            continue
+        }
+        val points = Path()
+        val first = mapPoint(path[0])
+        points.moveTo(first.x, first.y)
+        for (i in 1 until path.size) {
+            val next = mapPoint(path[i])
+            points.lineTo(next.x, next.y)
+        }
+        drawPath(
+            path = points,
+            color = tint,
+            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}
+
+private fun DrawScope.drawPdfShape(
+    kind: PdfAnnotationKind,
+    payload: PdfAnnotationPayload.Shape,
+    color: Color,
+    opacity: Float,
+    widthPx: Float,
+    unitPx: Float,
+    mapPoint: (PdfPoint) -> Offset
+) {
+    val tint = color.copy(alpha = opacity.coerceIn(0f, 1f))
+    val stroke = widthPx.coerceAtLeast(1f)
+    val first = mapPoint(PdfPoint(payload.x1, payload.y1))
+    val second = mapPoint(PdfPoint(payload.x2, payload.y2))
+    when (kind) {
+        PdfAnnotationKind.RECT -> {
+            drawRect(
+                color = tint,
+                topLeft = Offset(min(first.x, second.x), min(first.y, second.y)),
+                size = Size(abs(second.x - first.x), abs(second.y - first.y)),
+                style = Stroke(width = stroke, join = StrokeJoin.Round)
+            )
+        }
+        PdfAnnotationKind.ELLIPSE -> {
+            drawOval(
+                color = tint,
+                topLeft = Offset(min(first.x, second.x), min(first.y, second.y)),
+                size = Size(abs(second.x - first.x), abs(second.y - first.y)),
+                style = Stroke(width = stroke)
+            )
+        }
+        PdfAnnotationKind.ARROW -> {
+            drawLine(tint, first, second, strokeWidth = stroke, cap = StrokeCap.Round)
+            val dx = second.x - first.x
+            val dy = second.y - first.y
+            val length = hypot(dx, dy)
+            if (length > 0.5f) {
+                val head = min(length * 0.22f, max(stroke * 3.5f, unitPx * 0.035f))
+                val angle = atan2(dy, dx)
+                for (spread in listOf(-Math.PI / 6, Math.PI / 6)) {
+                    val hx = second.x - head * cos(angle + spread).toFloat()
+                    val hy = second.y - head * sin(angle + spread).toFloat()
+                    drawLine(tint, second, Offset(hx, hy), strokeWidth = stroke, cap = StrokeCap.Round)
+                }
+            }
+        }
+        else -> Unit
+    }
+}
+
+private fun DrawScope.drawPdfText(
+    payload: PdfAnnotationPayload.TextBox,
+    color: Color,
+    opacity: Float,
+    widthFraction: Float,
+    unitPx: Float,
+    quarterTurns: Int,
+    mapPoint: (PdfPoint) -> Offset
+) {
+    val fontSize = widthFraction * unitPx
+    if (fontSize < 1f) return
+    val anchor = mapPoint(PdfPoint(payload.x, payload.y))
+    val turns = Math.floorMod(payload.rotation + quarterTurns, 4)
+    val paint = Paint().apply {
+        isAntiAlias = true
+        textSize = fontSize
+        this.color = color.copy(alpha = opacity.coerceIn(0f, 1f)).toArgb()
+        typeface = Typeface.DEFAULT
+    }
+    val canvas = drawContext.canvas.nativeCanvas
+    canvas.save()
+    canvas.rotate(turns * 90f, anchor.x, anchor.y)
+    val lineHeight = fontSize * 1.25f
+    var baseline = anchor.y - paint.ascent()
+    for (line in payload.text.split('\n')) {
+        if (line.isNotEmpty()) canvas.drawText(line, anchor.x, baseline, paint)
+        baseline += lineHeight
+    }
+    canvas.restore()
+}
+
+
 @Composable
 private fun PageReaderScreen(
     title: String,
@@ -492,6 +670,17 @@ private fun PageReaderScreen(
     }.collectAsState(initial = emptyList())
     val bookmarkedPages = remember(bookmarks) { bookmarks.mapNotNull { it.pageIndex }.toSet() }
     val marksDao = remember { AppDatabase.getInstance(context).bookDao() }
+    val pageAnnotations by remember(book?.id) {
+        marksDao.observePdfAnnotations(book?.id ?: -1L)
+    }.collectAsState(initial = emptyList())
+    val annotationsByPage = remember(pageAnnotations) {
+        pageAnnotations.mapNotNull { PdfAnnotationCodec.decode(it) }.groupBy({ it.pageIndex }, { it })
+    }
+    var annotationTool by remember { mutableStateOf<PdfAnnotationTool?>(null) }
+    var annotationColor by remember { mutableIntStateOf(PDF_ANNOTATION_COLORS.first()) }
+    var annotationSize by remember { mutableIntStateOf(1) }
+    var pendingText by remember { mutableStateOf<PendingPdfText?>(null) }
+    var undoStack by remember { mutableStateOf<List<PdfAnnotationUndo>>(emptyList()) }
 
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -621,7 +810,7 @@ private fun PageReaderScreen(
                 // bookmark — keeps the controls up, so the reader can see where
                 // they landed and carry on from there.
                 val justSeeked = System.currentTimeMillis() - lastSeekAt < 1500
-                if (!sliderDragging && !justSeeked) chromeVisible = false
+                if (!sliderDragging && !justSeeked && annotationTool == null) chromeVisible = false
             }
             // Read aloud may be on the facing page of this very spread; only
             // move the reading position when the page it is on is not on screen.
@@ -632,8 +821,8 @@ private fun PageReaderScreen(
 
     // The bars are for finding things, not for reading with: they leave on
     // their own, the way they do in every other reader.
-    LaunchedEffect(chromeVisible, chromeTick, selection, showPagePicker, sliderDragging) {
-        if (chromeVisible && selection == null && !showPagePicker && !sliderDragging) {
+    LaunchedEffect(chromeVisible, chromeTick, selection, showPagePicker, sliderDragging, annotationTool) {
+        if (chromeVisible && selection == null && !showPagePicker && !sliderDragging && annotationTool == null) {
             delay(4000)
             chromeVisible = false
         }
@@ -665,6 +854,109 @@ private fun PageReaderScreen(
                 }
             } else {
                 onSaveBookmark(page)
+            }
+        }
+    }
+
+    fun toggleAnnotationMode() {
+        if (book == null) return
+        if (annotationTool != null) {
+            annotationTool = null
+        } else {
+            selection = null
+            annotationTool = PdfAnnotationTool.PEN
+            chromeVisible = true
+            chromeTick++
+            zoomed = false
+        }
+    }
+
+    fun addPdfAnnotation(draft: PdfAnnotationDraft) {
+        val owner = book ?: return
+        val entity = draft.toEntity(owner.id)
+        scope.launch {
+            val id = withContext(Dispatchers.IO) { marksDao.insertPdfAnnotation(entity) }
+            if (id > 0) {
+                undoStack = (undoStack + PdfAnnotationUndo.Added(entity.copy(id = id))).takeLast(50)
+            }
+        }
+    }
+
+    fun deletePdfAnnotation(annotation: PdfAnnotation) {
+        val stored = annotation.toEntity()
+        scope.launch {
+            withContext(Dispatchers.IO) { marksDao.deletePdfAnnotation(annotation.id) }
+            undoStack = (undoStack + PdfAnnotationUndo.Deleted(stored)).takeLast(50)
+        }
+    }
+
+    fun editPdfText(annotation: PdfAnnotation, text: String) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return
+        val box = annotation.payload as? PdfAnnotationPayload.TextBox ?: return
+        val before = annotation.toEntity()
+        val after = annotation.copy(payload = box.copy(text = cleaned)).toEntity()
+        scope.launch {
+            withContext(Dispatchers.IO) { marksDao.insertPdfAnnotation(after) }
+            undoStack = (undoStack + PdfAnnotationUndo.Edited(before, after)).takeLast(50)
+        }
+    }
+
+    fun addPdfText(pending: PendingPdfText, text: String) {
+        val owner = book ?: return
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return
+        val draft = PdfAnnotationDraft(
+            pageIndex = pending.pageIndex,
+            kind = PdfAnnotationKind.TEXT,
+            color = pending.color,
+            opacity = pending.opacity,
+            width = pending.width,
+            payload = PdfAnnotationPayload.TextBox(pending.x, pending.y, cleaned, pending.rotation)
+        )
+        addPdfAnnotation(draft)
+    }
+
+    fun beginAnnotationText(pageIndex: Int, point: PdfPoint) {
+        if (book == null) return
+        pendingText = PendingPdfText(
+            pageIndex = pageIndex,
+            x = point.x,
+            y = point.y,
+            rotation = Math.floorMod(-quarterTurns, 4),
+            color = annotationColor,
+            opacity = 1f,
+            width = annotationWidthFor(PdfAnnotationTool.TEXT, annotationSize),
+            initial = "",
+            existing = null
+        )
+    }
+
+    fun editAnnotationText(annotation: PdfAnnotation) {
+        val box = annotation.payload as? PdfAnnotationPayload.TextBox ?: return
+        pendingText = PendingPdfText(
+            pageIndex = annotation.pageIndex,
+            x = box.x,
+            y = box.y,
+            rotation = box.rotation,
+            color = annotation.color,
+            opacity = annotation.opacity,
+            width = annotation.width,
+            initial = box.text,
+            existing = annotation
+        )
+    }
+
+    fun undoPdfAnnotation() {
+        val action = undoStack.lastOrNull() ?: return
+        undoStack = undoStack.dropLast(1)
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                when (action) {
+                    is PdfAnnotationUndo.Added -> marksDao.deletePdfAnnotation(action.entity.id)
+                    is PdfAnnotationUndo.Deleted -> marksDao.insertPdfAnnotation(action.entity)
+                    is PdfAnnotationUndo.Edited -> marksDao.insertPdfAnnotation(action.before)
+                }
             }
         }
     }
@@ -737,11 +1029,13 @@ private fun PageReaderScreen(
     val translationAvailable = ThemePrefs.isOfflineTranslationEnabled(context) && TranslationRuntime.isAvailable()
     val canSpeak = textSource != null
 
+    BackHandler(enabled = annotationTool != null) { annotationTool = null }
+
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(
             state = pagerState,
             reverseLayout = rtl,
-            userScrollEnabled = !zoomed,
+            userScrollEnabled = !zoomed && annotationTool == null,
             beyondViewportPageCount = 1,
             modifier = Modifier.fillMaxSize()
         ) { spread ->
@@ -766,6 +1060,16 @@ private fun PageReaderScreen(
                         speechRange = if (readingPage == index) speechRange else null,
                         searchRanges = searchRanges[index].orEmpty(),
                         highlights = highlightsByPage[index].orEmpty(),
+                        annotations = annotationsByPage[index].orEmpty(),
+                        annotating = annotationTool != null,
+                        annotationTool = annotationTool,
+                        annotationColor = annotationColor,
+                        annotationWidth = annotationWidthFor(annotationTool ?: PdfAnnotationTool.PEN, annotationSize),
+                        annotationOpacity = annotationOpacityFor(annotationTool ?: PdfAnnotationTool.PEN),
+                        onAddAnnotation = { addPdfAnnotation(it) },
+                        onDeleteAnnotation = { deletePdfAnnotation(it) },
+                        onRequestText = { point -> beginAnnotationText(index, point) },
+                        onEditText = { editAnnotationText(it) },
                         bookmarked = bookmarkedPages.contains(index),
                         // Always there to tap: a bookmark you can only make
                         // by showing the controls first is not much of a shortcut.
@@ -803,6 +1107,8 @@ private fun PageReaderScreen(
                 onSearch = if (textSource != null) ({ showSearch = true }) else null,
                 onOpenQuotes = if (book != null) ({ showQuotes = true }) else null,
                 onOpenBookmarks = if (book != null) ({ showBookmarks = true }) else null,
+                annotationMode = annotationTool != null,
+                onToggleAnnotation = if (book != null) ({ toggleAnnotationMode() }) else null,
                 onShare = book?.let { shareBook ->
                     {
                         scope.launch {
@@ -849,7 +1155,7 @@ private fun PageReaderScreen(
         }
 
         AnimatedVisibility(
-            visible = chromeVisible,
+            visible = chromeVisible && annotationTool == null,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -874,6 +1180,30 @@ private fun PageReaderScreen(
                     zoomed = false
                 }
             )
+        }
+
+        AnimatedVisibility(
+            visible = annotationTool != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            val activeTool = annotationTool
+            if (activeTool != null && book != null) {
+                PdfAnnotationBar(
+                    tool = activeTool,
+                    color = annotationColor,
+                    sizeIndex = annotationSize,
+                    canUndo = undoStack.isNotEmpty(),
+                    onTool = { annotationTool = it },
+                    onColor = { annotationColor = it },
+                    onSize = { annotationSize = it },
+                    onUndo = { undoPdfAnnotation() },
+                    onPrev = { previous() },
+                    onNext = { next() },
+                    onDone = { annotationTool = null }
+                )
+            }
         }
 
         if (showPagePicker) {
@@ -1010,6 +1340,26 @@ private fun PageReaderScreen(
         )
     }
 
+    pendingText?.let { pending ->
+        PdfAnnotationTextDialog(
+            initial = pending.initial,
+            editing = pending.existing != null,
+            onSave = { text ->
+                val current = pending
+                pendingText = null
+                val existing = current.existing
+                if (existing != null) editPdfText(existing, text) else addPdfText(current, text)
+            },
+            onDelete = pending.existing?.let { existing ->
+                {
+                    pendingText = null
+                    deletePdfAnnotation(existing)
+                }
+            },
+            onDismiss = { pendingText = null }
+        )
+    }
+
     if (showBookmarks && book != null) {
         val marksDao = remember { AppDatabase.getInstance(context).bookDao() }
         val marks by remember(book.id) { marksDao.observeBookmarks(book.id) }.collectAsState(initial = emptyList())
@@ -1072,6 +1422,159 @@ private fun SelectionActions(
             TextButton(onClick = onDismiss) { Text("×") }
         }
     }
+}
+
+@Composable
+private fun PdfAnnotationBar(
+    tool: PdfAnnotationTool,
+    color: Int,
+    sizeIndex: Int,
+    canUndo: Boolean,
+    onTool: (PdfAnnotationTool) -> Unit,
+    onColor: (Int) -> Unit,
+    onSize: (Int) -> Unit,
+    onUndo: () -> Unit,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onDone: () -> Unit
+) {
+    Surface(
+        color = Color.Black.copy(alpha = 0.88f),
+        tonalElevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PdfAnnotationTool.entries.forEach { item ->
+                        val selected = item == tool
+                        TextButton(
+                            onClick = { onTool(item) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                item.label,
+                                color = if (selected) MaterialTheme.colorScheme.primary else Color.White,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+                TextButton(onClick = onDone) { Text("Done", color = Color.White) }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PDF_ANNOTATION_COLORS.forEach { swatch ->
+                    Box(
+                        Modifier
+                            .padding(horizontal = 3.dp)
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(annotationTint(swatch, 1f))
+                            .border(
+                                width = if (swatch == color) 2.dp else 1.dp,
+                                color = if (swatch == color) Color.White else Color.White.copy(alpha = 0.4f),
+                                shape = CircleShape
+                            )
+                            .clickable { onColor(swatch) }
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                listOf("S", "M", "L").forEachIndexed { index, label ->
+                    val selected = index == sizeIndex
+                    TextButton(
+                        onClick = { onSize(index) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            label,
+                            color = if (selected) MaterialTheme.colorScheme.primary else Color.White,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
+                TextButton(
+                    onClick = onPrev,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) { Text("‹", color = Color.White) }
+                TextButton(
+                    onClick = onNext,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) { Text("›", color = Color.White) }
+                TextButton(
+                    onClick = onUndo,
+                    enabled = canUndo,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        "Undo",
+                        color = if (canUndo) Color.White else Color.White.copy(alpha = 0.35f)
+                    )
+                }
+            }
+            Text(
+                when (tool) {
+                    PdfAnnotationTool.TEXT -> "Tap the page to place text; tap existing text to edit it."
+                    PdfAnnotationTool.ERASER -> "Tap an annotation to remove it."
+                    else -> "Drag on the page to draw."
+                },
+                color = Color.White.copy(alpha = 0.65f),
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PdfAnnotationTextDialog(
+    initial: String,
+    editing: Boolean,
+    onSave: (String) -> Unit,
+    onDelete: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    var text by remember(initial) { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (editing) "Edit text" else "Add text") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("Text") },
+                minLines = 2,
+                maxLines = 6,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(text) },
+                enabled = text.isNotBlank()
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            Row {
+                if (onDelete != null) {
+                    TextButton(onClick = onDelete) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        }
+    )
 }
 
 @Composable
@@ -1155,6 +1658,8 @@ private fun ReaderTopBar(
     onToggleSpeech: (() -> Unit)?,
     onOpenBookmarks: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    annotationMode: Boolean = false,
+    onToggleAnnotation: (() -> Unit)? = null,
     twoPage: Boolean = false,
     onToggleTwoPage: (() -> Unit)? = null,
     doubleTapZoom: Boolean = false,
@@ -1186,6 +1691,15 @@ private fun ReaderTopBar(
         if (onSearch != null) {
             IconButton(onClick = onSearch) {
                 Icon(Icons.Filled.Search, contentDescription = "Find", tint = Color.White)
+            }
+        }
+        if (onToggleAnnotation != null) {
+            IconButton(onClick = onToggleAnnotation) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_pdf_annotate),
+                    contentDescription = if (annotationMode) "Finish annotating" else "Annotate PDF",
+                    tint = if (annotationMode) MaterialTheme.colorScheme.primary else Color.White
+                )
             }
         }
         if (onOpenQuotes != null || onOpenBookmarks != null || onShare != null || onToggleTwoPage != null) {
@@ -1486,6 +2000,16 @@ private fun DocumentPage(
     speechRange: IntRange?,
     searchRanges: List<IntRange>,
     highlights: List<PdfHighlight> = emptyList(),
+    annotations: List<PdfAnnotation> = emptyList(),
+    annotating: Boolean = false,
+    annotationTool: PdfAnnotationTool? = null,
+    annotationColor: Int = 0xFF212121.toInt(),
+    annotationWidth: Float = 0.006f,
+    annotationOpacity: Float = 1f,
+    onAddAnnotation: (PdfAnnotationDraft) -> Unit = {},
+    onDeleteAnnotation: (PdfAnnotation) -> Unit = {},
+    onRequestText: (PdfPoint) -> Unit = {},
+    onEditText: (PdfAnnotation) -> Unit = {},
     onSelection: (PdfSelection?) -> Unit,
     onZoomChanged: (Boolean) -> Unit,
     onTap: (Float) -> Unit,
@@ -1502,6 +2026,19 @@ private fun DocumentPage(
     var multiTouch by remember(index) { mutableStateOf(false) }
     var pan by remember(index) { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(IntSize.Zero) }
+    var liveStroke by remember(index) { mutableStateOf<List<PdfPoint>>(emptyList()) }
+    var liveShape by remember(index) { mutableStateOf<Pair<PdfPoint, PdfPoint>?>(null) }
+    val readyBitmap = (state as? PageState.Ready)?.bitmap
+    val pageWidth = shownText?.pageWidth?.takeIf { it > 0f } ?: readyBitmap?.width?.toFloat() ?: 0f
+    val pageHeight = shownText?.pageHeight?.takeIf { it > 0f } ?: readyBitmap?.height?.toFloat() ?: 0f
+    val frameFit = if (size.width > 0 && size.height > 0 && pageWidth > 0f && pageHeight > 0f) {
+        min(size.width / pageWidth, size.height / pageHeight)
+    } else 0f
+    val frameDx = if (frameFit > 0f) (size.width - pageWidth * frameFit) / 2f else 0f
+    val frameDy = if (frameFit > 0f) (size.height - pageHeight * frameFit) / 2f else 0f
+    val basePageWidth = if (Math.floorMod(quarterTurns, 4) % 2 == 1) pageHeight else pageWidth
+    val basePageHeight = if (Math.floorMod(quarterTurns, 4) % 2 == 1) pageWidth else pageHeight
+    val unitPx = min(pageWidth, pageHeight) * frameFit
     val context = LocalContext.current
     val activeState by rememberUpdatedState(active)
     val onZoomState by rememberUpdatedState(onZoomChanged)
@@ -1521,6 +2058,22 @@ private fun DocumentPage(
         scale = 1f
         pan = Offset.Zero
         if (activeState) onZoomState(false)
+    }
+
+    fun displayPoint(point: PdfPoint): Offset {
+        val displayed = PdfAnnotationGeometry.toDisplay(point, quarterTurns)
+        return Offset(
+            frameDx + displayed.x * pageWidth * frameFit,
+            frameDy + displayed.y * pageHeight * frameFit
+        )
+    }
+
+    fun annotationBasePoint(position: Offset): PdfPoint? {
+        if (frameFit <= 0f || pageWidth <= 0f || pageHeight <= 0f) return null
+        val nx = (position.x - frameDx) / (pageWidth * frameFit)
+        val ny = (position.y - frameDy) / (pageHeight * frameFit)
+        if (nx !in 0f..1f || ny !in 0f..1f) return null
+        return PdfAnnotationGeometry.toBase(PdfPoint(nx, ny), quarterTurns)
     }
 
     fun pagePoint(position: Offset): Offset? {
@@ -1620,6 +2173,15 @@ private fun DocumentPage(
         if (!active) reset()
     }
 
+    LaunchedEffect(annotating) {
+        if (annotating) reset()
+    }
+
+    LaunchedEffect(annotationTool) {
+        liveStroke = emptyList()
+        liveShape = null
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -1627,7 +2189,8 @@ private fun DocumentPage(
             // The tap detector is outermost so its long-press sees the down
             // before inner detectors consume it. The zoom detector sits in the
             // middle; the selection drag detector is innermost.
-            .pointerInput(index, shownText) {
+            .pointerInput(index, shownText, annotating) {
+                if (annotating) return@pointerInput
                 detectTapGestures(
                     onTap = { position ->
                         if (scale <= 1.01f && size.width > 0) {
@@ -1678,7 +2241,8 @@ private fun DocumentPage(
             // same either way. Dragging one of the two handles moves that end and
             // leaves the other alone; dragging from anywhere else grows the
             // selection from the word that was originally pressed.
-            .pointerInput(index, shownText) {
+            .pointerInput(index, shownText, annotating) {
+                if (annotating) return@pointerInput
                 detectDragGestures(
                     onDragStart = { start ->
                         val current = selectionState
@@ -1726,7 +2290,8 @@ private fun DocumentPage(
                     }
                 )
             }
-            .pointerInput(index) {
+            .pointerInput(index, annotating) {
+                if (annotating) return@pointerInput
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var event: PointerEvent
@@ -1753,7 +2318,113 @@ private fun DocumentPage(
                         }
                     } while (event.changes.any { it.pressed })
                 }
-            },
+            }
+            .then(
+                if (annotating && annotationTool != null) {
+                    Modifier.pointerInput(
+                        index, annotationTool, quarterTurns, annotations,
+                        annotationColor, annotationWidth, annotationOpacity,
+                        size, pageWidth, pageHeight, frameFit, frameDx, frameDy
+                    ) {
+                        val tool = annotationTool ?: return@pointerInput
+                        if (tool == PdfAnnotationTool.TEXT || tool == PdfAnnotationTool.ERASER) {
+                            detectTapGestures { position ->
+                                val base = annotationBasePoint(position) ?: return@detectTapGestures
+                                if (tool == PdfAnnotationTool.ERASER) {
+                                    annotations.lastOrNull {
+                                        PdfAnnotationGeometry.hitTest(it, base, basePageWidth, basePageHeight)
+                                    }?.let { onDeleteAnnotation(it) }
+                                } else {
+                                    val existing = annotations.lastOrNull {
+                                        it.kind == PdfAnnotationKind.TEXT &&
+                                            PdfAnnotationGeometry.hitTest(it, base, basePageWidth, basePageHeight)
+                                    }
+                                    if (existing != null) onEditText(existing) else onRequestText(base)
+                                }
+                            }
+                        } else {
+                            val pageUnit = min(basePageWidth, basePageHeight).coerceAtLeast(1f)
+                            detectDragGestures(
+                                onDragStart = { start ->
+                                    val base = annotationBasePoint(start)
+                                    liveStroke = emptyList()
+                                    liveShape = null
+                                    if (base != null) {
+                                        if (tool == PdfAnnotationTool.PEN || tool == PdfAnnotationTool.HIGHLIGHTER) {
+                                            liveStroke = listOf(base)
+                                        } else {
+                                            liveShape = base to base
+                                        }
+                                    }
+                                },
+                                onDrag = drag@{ change, _ ->
+                                    change.consume()
+                                    val base = annotationBasePoint(change.position) ?: return@drag
+                                    if (tool == PdfAnnotationTool.PEN || tool == PdfAnnotationTool.HIGHLIGHTER) {
+                                        val last = liveStroke.lastOrNull()
+                                        if (last == null) {
+                                            liveStroke = listOf(base)
+                                        } else {
+                                            val dx = (base.x - last.x) * basePageWidth
+                                            val dy = (base.y - last.y) * basePageHeight
+                                            if (hypot(dx, dy) >= max(1f, pageUnit * 0.0025f)) {
+                                                liveStroke = liveStroke + base
+                                            }
+                                        }
+                                    } else {
+                                        val start = liveShape?.first ?: base
+                                        liveShape = start to base
+                                    }
+                                },
+                                onDragEnd = {
+                                    if (tool == PdfAnnotationTool.PEN || tool == PdfAnnotationTool.HIGHLIGHTER) {
+                                        val path = liveStroke
+                                        liveStroke = emptyList()
+                                        if (path.isNotEmpty()) {
+                                            onAddAnnotation(
+                                                PdfAnnotationDraft(
+                                                    pageIndex = index,
+                                                    kind = annotationKindFor(tool),
+                                                    color = annotationColor,
+                                                    opacity = annotationOpacity,
+                                                    width = annotationWidth,
+                                                    payload = PdfAnnotationPayload.Strokes(listOf(path))
+                                                )
+                                            )
+                                        }
+                                    } else {
+                                        val shape = liveShape
+                                        liveShape = null
+                                        if (shape != null) {
+                                            val dx = (shape.second.x - shape.first.x) * basePageWidth
+                                            val dy = (shape.second.y - shape.first.y) * basePageHeight
+                                            if (hypot(dx, dy) >= max(6f, pageUnit * 0.01f)) {
+                                                onAddAnnotation(
+                                                    PdfAnnotationDraft(
+                                                        pageIndex = index,
+                                                        kind = annotationKindFor(tool),
+                                                        color = annotationColor,
+                                                        opacity = annotationOpacity,
+                                                        width = annotationWidth,
+                                                        payload = PdfAnnotationPayload.Shape(
+                                                            shape.first.x, shape.first.y,
+                                                            shape.second.x, shape.second.y
+                                                        )
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    }
+                                },
+                                onDragCancel = {
+                                    liveStroke = emptyList()
+                                    liveShape = null
+                                }
+                            )
+                        }
+                    }
+                } else Modifier
+            ),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -1789,7 +2460,7 @@ private fun DocumentPage(
             // The page is fitted inside its slot, so a ribbon pinned to the slot
             // floats in the empty space above a short page. It is pinned to the
             // page's own top corner instead, and zooms with it.
-            if (ribbonVisible && state is PageState.Ready && size.width > 0) {
+            if (ribbonVisible && !annotating && state is PageState.Ready && size.width > 0) {
                 val bitmap = (state as PageState.Ready).bitmap
                 val fit = min(size.width / bitmap.width.toFloat(), size.height / bitmap.height.toFloat())
                 val drawnWidth = bitmap.width * fit
@@ -1865,6 +2536,52 @@ private fun DocumentPage(
                                 dy + (endWord.y + endWord.height) * fit + radius * 0.6f
                             )
                         )
+                    }
+                }
+            }
+
+            val hasLivePreview = annotating && (liveStroke.isNotEmpty() || liveShape != null)
+            if ((annotations.isNotEmpty() || hasLivePreview) &&
+                pageWidth > 0f && pageHeight > 0f && frameFit > 0f
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val mapPoint: (PdfPoint) -> Offset = { point -> displayPoint(point) }
+                    annotations.forEach { annotation ->
+                        val tint = annotationTint(annotation.color, 1f)
+                        when (val payload = annotation.payload) {
+                            is PdfAnnotationPayload.Strokes -> drawPdfStrokes(
+                                payload.paths, tint, annotation.opacity,
+                                annotation.width * unitPx, mapPoint
+                            )
+                            is PdfAnnotationPayload.Shape -> drawPdfShape(
+                                annotation.kind, payload, tint, annotation.opacity,
+                                annotation.width * unitPx, unitPx, mapPoint
+                            )
+                            is PdfAnnotationPayload.TextBox -> drawPdfText(
+                                payload, tint, annotation.opacity, annotation.width,
+                                unitPx, quarterTurns, mapPoint
+                            )
+                        }
+                    }
+                    val currentTool = annotationTool
+                    if (annotating && currentTool != null) {
+                        val tint = annotationTint(annotationColor, 1f)
+                        if (currentTool == PdfAnnotationTool.PEN || currentTool == PdfAnnotationTool.HIGHLIGHTER) {
+                            if (liveStroke.isNotEmpty()) {
+                                drawPdfStrokes(
+                                    listOf(liveStroke), tint, annotationOpacity,
+                                    annotationWidth * unitPx, mapPoint
+                                )
+                            }
+                        } else {
+                            liveShape?.let { (start, end) ->
+                                drawPdfShape(
+                                    annotationKindFor(currentTool),
+                                    PdfAnnotationPayload.Shape(start.x, start.y, end.x, end.y),
+                                    tint, annotationOpacity, annotationWidth * unitPx, unitPx, mapPoint
+                                )
+                            }
+                        }
                     }
                 }
             }

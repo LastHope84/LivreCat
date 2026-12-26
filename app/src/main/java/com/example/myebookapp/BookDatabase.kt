@@ -113,6 +113,24 @@ data class BookmarkEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+// Handwriting, shapes and text placed on a PDF page in the in-app annotator.
+@Entity(
+    tableName = "pdf_annotations",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("bookId"), Index(value = ["bookId", "pageIndex"])]
+)
+data class PdfAnnotationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookId: Long,
+    val pageIndex: Int,
+    val kind: String,
+    val color: Int,
+    val opacity: Float,
+    val width: Float,
+    val dataJson: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 // One sitting with a book. Written when the reader is opened and closed, and
 // never sent anywhere: reading statistics stay on the device.
 @Entity(
@@ -418,6 +436,15 @@ interface BookDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restoreBookmarks(bookmarks: List<BookmarkEntity>)
     @Query("DELETE FROM bookmarks") suspend fun deleteAllBookmarks()
 
+    // PDF annotations belong to a library entry and are removed with it.
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertPdfAnnotation(annotation: PdfAnnotationEntity): Long
+    @Query("SELECT * FROM pdf_annotations WHERE bookId = :bookId ORDER BY pageIndex, createdAt, id") fun observePdfAnnotations(bookId: Long): Flow<List<PdfAnnotationEntity>>
+    @Query("SELECT * FROM pdf_annotations WHERE bookId = :bookId ORDER BY pageIndex, createdAt, id") suspend fun getPdfAnnotationsForBookOnce(bookId: Long): List<PdfAnnotationEntity>
+    @Query("DELETE FROM pdf_annotations WHERE id = :id") suspend fun deletePdfAnnotation(id: Long): Int
+    @Query("SELECT * FROM pdf_annotations ORDER BY id") suspend fun getAllPdfAnnotationsOnce(): List<PdfAnnotationEntity>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun restorePdfAnnotations(annotations: List<PdfAnnotationEntity>)
+    @Query("DELETE FROM pdf_annotations") suspend fun deleteAllPdfAnnotations()
+
     // Reading statistics. A session is closed by its own id so a second reader
     // instance cannot end the wrong one.
     @Insert suspend fun insertReadingSession(session: ReadingSessionEntity): Long
@@ -446,7 +473,7 @@ interface BookDao {
     }
 }
 
-@Database(entities = [BookEntity::class, BookFtsEntity::class, CustomShelf::class, CustomShelfBook::class, ConversionLink::class, QuoteEntity::class, BookmarkEntity::class, ReadingSessionEntity::class, RemovedBook::class], version = 16, exportSchema = false)
+@Database(entities = [BookEntity::class, BookFtsEntity::class, CustomShelf::class, CustomShelfBook::class, ConversionLink::class, QuoteEntity::class, BookmarkEntity::class, PdfAnnotationEntity::class, ReadingSessionEntity::class, RemovedBook::class], version = 17, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
     companion object {
@@ -514,7 +541,12 @@ abstract class AppDatabase : RoomDatabase() {
             // Books made before the Created shelf existed still live in created_epubs.
             db.execSQL("UPDATE books SET sourceFormat = 'CREATED' WHERE sourceFormat IS NULL AND uriString LIKE '%/created_epubs/%'")
         } }
-        fun getInstance(context: Context): AppDatabase = INSTANCE ?: synchronized(this) { INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "my_ebook_library.db").addMigrations(M12, M23, M34, M45, M56, M67, M78, M89, M910, M1011, M1112, M1213, M1314, M1415, M1516).build().also { INSTANCE = it } }
+        internal val M1617 = object : Migration(16, 17) { override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `pdf_annotations` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `bookId` INTEGER NOT NULL, `pageIndex` INTEGER NOT NULL, `kind` TEXT NOT NULL, `color` INTEGER NOT NULL, `opacity` REAL NOT NULL, `width` REAL NOT NULL, `dataJson` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, FOREIGN KEY(`bookId`) REFERENCES `books`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_pdf_annotations_bookId` ON `pdf_annotations` (`bookId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_pdf_annotations_bookId_pageIndex` ON `pdf_annotations` (`bookId`, `pageIndex`)")
+        } }
+        fun getInstance(context: Context): AppDatabase = INSTANCE ?: synchronized(this) { INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "my_ebook_library.db").addMigrations(M12, M23, M34, M45, M56, M67, M78, M89, M910, M1011, M1112, M1213, M1314, M1415, M1516, M1617).build().also { INSTANCE = it } }
     }
 }
 fun toFtsQuery(raw: String): String? {

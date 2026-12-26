@@ -349,6 +349,7 @@ var showBulkShareConfirm by remember { mutableStateOf(false) }
 var bulkRemoveConfirm by remember { mutableStateOf(false) }
 var removingSelected by remember { mutableStateOf(false) }
 var preparingBulkShare by remember { mutableStateOf(false) }
+var preparingShare by remember { mutableStateOf(false) }
 var sortMode by remember { mutableStateOf(ThemePrefs.getSort(ctx)) }
 var sortReversed by remember { mutableStateOf(ThemePrefs.isSortReversed(ctx)) }
 var showSortMenu by remember { mutableStateOf(false) }
@@ -1545,7 +1546,23 @@ b = b, hasK = ThemePrefs.getKindleEmail(ctx).isNotBlank(),
 onD = { selB = null },
 onR = { selB = null; openInReader(ctx, b) },
 onE = { if (!b.metadataExtracted) { Toast.makeText(ctx, "Wait for this book's metadata scan to finish before editing.", Toast.LENGTH_LONG).show() } else { selB = null; edtB = b } },
-onS = { val i = FileOpener.prepareShareIntent(ctx, listOf(b)); ctx.startActivity(i) },
+onS = {
+    if (!preparingShare) {
+        preparingShare = true
+        scp.launch {
+            try {
+                val i = withContext(Dispatchers.IO) { FileOpener.prepareShareIntent(ctx, listOf(b)) }
+                ctx.startActivity(i)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(ctx, "Could not prepare this book to share: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
+            } finally {
+                preparingShare = false
+            }
+        }
+    }
+},
 onK = { sendToKindle(b) }, onC = { convertBook(b) },
 onDel = {
     scp.launch(Dispatchers.IO) {

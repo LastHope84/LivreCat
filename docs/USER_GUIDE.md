@@ -136,7 +136,7 @@ Share sends the original comic file. Comics are not sent to Kindle from this app
 PDF files are added by the folder scanner or opened from another app. Tap a PDF, then Read PDF or Continue. Pages open full screen, one at a time. Swipe left or right, or tap the left and right edges, to turn pages; tap the middle to show or hide the controls.
 
 ### Controls and zoom
-The top bar shows Back, the title and the current page out of the total, with Find and read-aloud icons when the PDF has text; the bookmark is the ribbon on the page itself. The ⋮ menu holds Bookmarks, Highlights and **Share**, then **Double page**, **Rotate page 90°** and the screen orientation choices. The bottom bar has a page slider and the Left to right / Right to left switch. Tap the page counter to type a page and jump straight to it, which is quicker than dragging the slider through a long book. Pinch to zoom, drag to move around a zoomed page, and double-tap to zoom in or back out. In Double page view, double-tap zoom is off by default so a tap cannot zoom just one half of the spread; the **Double-tap zoom** switch beside Double page in the ⋮ menu turns it back on, and pinch zoom still works. A pinch smaller than a few percent is ignored rather than counted as a zoom, so the page cannot get stuck in a zoom you cannot see.
+The top bar shows Back, the title and the current page out of the total, with Find, annotate (pencil) and read-aloud icons when available; the bookmark is the ribbon on the page itself. The ⋮ menu holds Bookmarks, Highlights and **Share**, then **Double page**, **Rotate page 90°** and the screen orientation choices. The bottom bar has a page slider and the Left to right / Right to left switch. Tap the page counter to type a page and jump straight to it, which is quicker than dragging the slider through a long book. Pinch to zoom, drag to move around a zoomed page, and double-tap to zoom in or back out. In Double page view, double-tap zoom is off by default so a tap cannot zoom just one half of the spread; the **Double-tap zoom** switch beside Double page in the ⋮ menu turns it back on, and pinch zoom still works. A pinch smaller than a few percent is ignored rather than counted as a zoom, so the page cannot get stuck in a zoom you cannot see.
 
 ### Double page, rotation and orientation
 **Double page** shows two pages side by side, for a tablet or any screen wide enough. The first page stands alone, the way a cover does, and every later pair faces each other; the page counter names the pair ("12–13 / 400"). Both pages can be selected from, highlights and search marks stay where they belong, and read aloud reads the facing page next even though the screen does not move. Turning off double page keeps your place.
@@ -156,6 +156,9 @@ Press and hold a word to select it, even a single word: a one-word selection can
 ### Saved passages on the page
 A passage saved with Highlight is drawn on the page in its colour, so you can see where your highlights are. The colour is stored with the passage, travels in backups, and disappears if you delete it. Passages saved before version 1.24 have no highlight, since the app did not record where they started and ended.
 
+### Annotate a PDF
+Tap the pencil icon in the top bar to start annotating; the annotation toolbar replaces the page slider until you tap Done or Back. Pen draws freehand with your finger or stylus; Marker draws a broad translucent highlight; Text places a text box where you tap, and tapping existing text edits or deletes it; Box, Oval and Arrow draw shapes by dragging; Eraser removes whichever annotation you tap. Choose a colour from the dots and S, M or L for stroke or text size; Undo reverses the last change and ‹ › turn pages without leaving the tool. Annotations are saved per book and page, stay attached when the page is rotated, and travel in backups. Sharing or sending a PDF to Kindle writes the annotations into a copy of the PDF; the original file is never changed.
+
 ### Find and listen
 Tap the search icon in the top bar to search the whole PDF. Results show the page and a short snippet; tap one to jump there, and matches are highlighted on the page. Tap the play icon to read the current page aloud; the current sentence is highlighted and the reader advances to the next page automatically. Tap again to pause. A selected passage can also be spoken from the action bar.
 
@@ -163,7 +166,7 @@ Tap the search icon in the top bar to search the whole PDF. Results show the pag
 Text features need a PDF with a real text layer. Scanned-image PDFs have no selectable text, so selection, search and read-aloud are unavailable there. Password-protected or damaged PDFs may not open. The PDF is named after its file name and the first page becomes the cover, unless you turn on **Use PDF titles** in Settings.
 
 ### Progress
-The app remembers the last page and marks the PDF Reading, then Finished when you reach the last page. Favorites, shelves, search and Recent work like they do for books. Share sends the original PDF file.
+The app remembers the last page and marks the PDF Reading, then Finished when you reach the last page. Favorites, shelves, search and Recent work like they do for books. Share sends the original PDF file, or an annotated copy when the PDF has annotations; the original is not changed.
 
 ## Reading appearance
 

@@ -3,6 +3,15 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.0]
+### Added
+- **PDF annotations.** A new pencil button in the PDF reader opens an annotation toolbar: freehand Pen (finger or stylus), broad translucent Marker, Text boxes (tap to place, tap existing text to edit or delete), Box, Oval and Arrow shapes drawn by dragging, and an Eraser that removes whichever annotation you tap. Pick from seven colours and S/M/L for stroke or text size; Undo reverses the last change and ‹ › turn pages without leaving the tool. Annotations are stored per book and page in the library, follow the page's Rotate page 90° setting, stay visible and editable when the PDF is reopened, and travel in backups.
+- **Annotated PDF sharing and Kindle export.** Sharing a PDF or sending it to Kindle now writes the annotations into a copy of the PDF using PDFBox (ink, highlighter, shapes and text appended as vector content, with page rotation and crop boxes handled), so other viewers show them while the library file and original stay untouched. If the export cannot be prepared, the original PDF is shared instead.
+### Changed
+- The PDF top bar gains the annotate pencil alongside Find and read-aloud; the PDF reader opens annotation mode without page-turn or text-selection gestures interfering, and the annotation toolbar replaces the page slider while it is open.
+### Tests
+- New JVM tests cover the annotation encoding/decoding, rotation-aware coordinate transforms and hit testing; new Python guardrails cover the 16→17 database migration, DAO and backup wiring, export pipeline, reader toolbar/dialog/gestures and guide wording; the Python suite passes.
+
 ## [2.2.2]
 ### Fixed
 - **Large ZIP bundles of EPUBs now import.** The bundle extractor had a fixed 512 MB total and 128 MB per-EPUB cap, so a 700+ MB archive of EPUBs with subfolders was refused with “This ZIP archive is too large to extract.” Extraction now streams entries and checks the phone's free space (keeping a small reserve), with only a 4 GB per-EPUB / 16 GB total safety ceiling. If space runs out, it reports how to fix it instead of failing mid-write. Subfolders, custom shelf names and Downloads/MyEbookApp copies are unchanged.

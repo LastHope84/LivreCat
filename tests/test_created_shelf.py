@@ -82,7 +82,7 @@ class CreatedShelfWiringTest(unittest.TestCase):
         self.assertIn('Migration(15, 16)', DB)
         self.assertIn('UPDATE books SET sourceFormat = \'CREATED\' WHERE sourceFormat IS NULL AND uriString LIKE \'%/created_epubs/%\'', DB)
         self.assertIn('M1516', DB)
-        self.assertIn('version = 16', DB)
+        self.assertIn('version = 17', DB)
 
     def test_created_files_are_app_owned_and_survive_backup(self):
         self.assertIn('File(context.filesDir, "created_epubs")', APPFILES)

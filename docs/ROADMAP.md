@@ -98,6 +98,17 @@ Implemented in 2.1.0, with the two-page welcome in 2.1.1 and the separate New & 
   empty-library starter card and once-only contextual tips. Replayable from
   Settings, never blocking, no new permissions or dependencies.
 
+### v2.3.0 — PDF annotations (requested 2026-12-26)
+- A full PDF annotation mode in the reader: freehand pen, highlighter, text
+  boxes (tap to place, tap again to edit/delete), rectangle, ellipse and arrow
+  shapes, eraser, colour and size choices, undo, and page navigation while
+  annotating. Annotations are saved per book and page, follow page rotation,
+  and travel in backups.
+- Share and Send to Kindle export an annotated copy (vector content appended
+  with PDFBox), leaving the original PDF untouched; if export fails the
+  original file is shared. In testing via experimental builds; v2.0.8 remains
+  the stable release.
+
 ### v2.2.2 — Large ZIP bundles and large EPUBs
 - ZIP bundles of EPUBs are no longer capped at 512 MB total / 128 MB per EPUB:
   extraction streams entries and checks the phone's free space (with a 4 GB

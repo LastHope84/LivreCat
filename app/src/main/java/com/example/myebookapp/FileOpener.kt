@@ -72,11 +72,11 @@ object FileOpener {
         }
     }
 
-    fun prepareShareIntent(context: Context, books: List<BookEntity>): Intent {
+    suspend fun prepareShareIntent(context: Context, books: List<BookEntity>): Intent {
         return buildAttachmentChooser(context, books, kindleEmail = null)
     }
 
-    fun prepareKindleEmailIntent(context: Context, books: List<BookEntity>, kindleEmail: String): Intent {
+    suspend fun prepareKindleEmailIntent(context: Context, books: List<BookEntity>, kindleEmail: String): Intent {
         require(kindleEmail.isNotBlank()) { "Set your @kindle.com address in Settings first." }
         return buildAttachmentChooser(context, books, kindleEmail = kindleEmail.trim())
     }
@@ -117,7 +117,7 @@ object FileOpener {
         } else dest
     }
 
-    private fun buildAttachmentChooser(
+    private suspend fun buildAttachmentChooser(
         context: Context,
         books: List<BookEntity>,
         kindleEmail: String?
@@ -132,6 +132,7 @@ object FileOpener {
 
         val uris = ArrayList<Uri>(books.size)
         val usedNames = mutableSetOf<String>()
+        val dao = AppDatabase.getInstance(context).bookDao()
 
         for (book in books) {
             val srcUri = Uri.parse(book.uriString)
@@ -160,7 +161,35 @@ object FileOpener {
                 } else null
             } else null
 
-            val shareUri = exported ?: directUri ?: run {
+            // A PDF with annotations shares an annotated copy; the library file
+            // itself stays exactly as it was.
+            val annotatedPdf = if (book.format == "PDF") {
+                val annotations = dao.getPdfAnnotationsForBookOnce(book.id).mapNotNull { PdfAnnotationCodec.decode(it) }
+                if (annotations.isEmpty()) null else {
+                    val cleanName = book.fileName
+                        .substringBeforeLast('.')
+                        .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                        .ifBlank { "book" }
+                    var finalName = "$cleanName.pdf"
+                    var idx = 2
+                    while (!usedNames.add(finalName.lowercase())) {
+                        finalName = "${cleanName}_$idx.pdf"
+                        idx++
+                    }
+                    val dest = File(sharedDir, finalName)
+                    val source = runCatching {
+                        PdfTextSource.textFile(context, book.uriString, book.fileSize, book.lastModified)
+                    }.getOrNull()
+                    if (source != null && PdfAnnotationExport.export(context, source, annotations, dest)) {
+                        runCatching { FileProvider.getUriForFile(context, authority, dest) }.getOrNull()
+                    } else {
+                        usedNames.remove(finalName.lowercase())
+                        null
+                    }
+                }
+            } else null
+
+            val shareUri = annotatedPdf ?: exported ?: directUri ?: run {
                 val cleanName = book.fileName
                     .replace(Regex("[\\\\/:*?\"<>|]"), "_")
                     .ifBlank { "book.${book.format.lowercase()}" }
