@@ -58,17 +58,19 @@ internal class LocalSendIdentity(
             return fresh
         }
 
-        internal fun load(keyDer: ByteArray, certDer: ByteArray): LocalSendIdentity? = runCatching {
-            val key = KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(keyDer))
-            val cert = CertificateFactory.getInstance("X.509")
-                .generateCertificate(ByteArrayInputStream(certDer)) as X509Certificate
-            val crt = key as? RSAPrivateCrtKey ?: return null
-            val publicKey = KeyFactory.getInstance("RSA")
-                .generatePublic(RSAPublicKeySpec(crt.modulus, crt.publicExponent))
-            cert.verify(publicKey)
-            cert.checkValidity()
-            LocalSendIdentity(key, cert)
-        }.getOrNull()
+        internal fun load(keyDer: ByteArray, certDer: ByteArray): LocalSendIdentity? {
+            return runCatching {
+                val key = KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(keyDer))
+                val cert = CertificateFactory.getInstance("X.509")
+                    .generateCertificate(ByteArrayInputStream(certDer)) as X509Certificate
+                val crt = key as? RSAPrivateCrtKey ?: return@runCatching null
+                val publicKey = KeyFactory.getInstance("RSA")
+                    .generatePublic(RSAPublicKeySpec(crt.modulus, crt.publicExponent))
+                cert.verify(publicKey)
+                cert.checkValidity()
+                LocalSendIdentity(key, cert)
+            }.getOrNull()
+        }
 
         internal fun generate(): LocalSendIdentity {
             val generator = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }

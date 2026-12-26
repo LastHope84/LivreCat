@@ -151,11 +151,13 @@ internal object LocalSendProtocol {
         )
     }
 
-    fun parseMulticast(json: String, senderIp: String): LocalSendMulticast? = runCatching {
-        val obj = JSONObject(json)
-        val device = parseDevice(obj, senderIp) ?: return null
-        LocalSendMulticast(device = device, announce = obj.optBoolean("announce", false))
-    }.getOrNull()
+    fun parseMulticast(json: String, senderIp: String): LocalSendMulticast? {
+        return runCatching {
+            val obj = JSONObject(json)
+            val device = parseDevice(obj, senderIp) ?: return@runCatching null
+            LocalSendMulticast(device = device, announce = obj.optBoolean("announce", false))
+        }.getOrNull()
+    }
 
     fun parseRegister(json: String, remoteIp: String): LocalSendDevice? = runCatching {
         parseDevice(JSONObject(json), remoteIp)
@@ -187,31 +189,33 @@ internal object LocalSendProtocol {
         )
     }.getOrNull()
 
-    fun parsePrepareUpload(json: String, remoteIp: String): LocalSendPrepareUpload? = runCatching {
-        val root = JSONObject(json)
-        val info = root.optJSONObject("info") ?: return null
-        val device = parseDevice(info, remoteIp) ?: return null
-        val filesObj = root.optJSONObject("files") ?: return null
-        val files = ArrayList<LocalSendFileDto>()
-        val keys = filesObj.keys()
-        while (keys.hasNext()) {
-            val key = keys.next()
-            val file = filesObj.optJSONObject(key) ?: continue
-            val id = file.optString("id").trim().ifBlank { key }
-            val fileName = file.optString("fileName").trim().ifBlank { "file" }
-            val size = file.optLong("size", -1L)
-            if (size < 0 || size > MAX_FILE_BYTES) return null
-            val rawType = file.optString("fileType").trim()
-            val fileType = if (rawType.isEmpty() || rawType == "null") mimeTypeFor(fileName) else rawType
-            val sha = file.optString("sha256").trim().takeIf { it.isNotEmpty() && it != "null" }
-            val preview = file.optString("preview").trim().takeIf { it.isNotEmpty() && it != "null" }
-            val modified = file.optJSONObject("metadata")?.optString("modified")?.trim()
-                ?.takeIf { it.isNotEmpty() && it != "null" }
-            files += LocalSendFileDto(id, fileName, size, fileType, sha, preview, modified)
-        }
-        if (files.isEmpty()) return null
-        LocalSendPrepareUpload(device, files)
-    }.getOrNull()
+    fun parsePrepareUpload(json: String, remoteIp: String): LocalSendPrepareUpload? {
+        return runCatching {
+            val root = JSONObject(json)
+            val info = root.optJSONObject("info") ?: return@runCatching null
+            val device = parseDevice(info, remoteIp) ?: return@runCatching null
+            val filesObj = root.optJSONObject("files") ?: return@runCatching null
+            val files = ArrayList<LocalSendFileDto>()
+            val keys = filesObj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val file = filesObj.optJSONObject(key) ?: continue
+                val id = file.optString("id").trim().ifBlank { key }
+                val fileName = file.optString("fileName").trim().ifBlank { "file" }
+                val size = file.optLong("size", -1L)
+                if (size < 0 || size > MAX_FILE_BYTES) return@runCatching null
+                val rawType = file.optString("fileType").trim()
+                val fileType = if (rawType.isEmpty() || rawType == "null") mimeTypeFor(fileName) else rawType
+                val sha = file.optString("sha256").trim().takeIf { it.isNotEmpty() && it != "null" }
+                val preview = file.optString("preview").trim().takeIf { it.isNotEmpty() && it != "null" }
+                val modified = file.optJSONObject("metadata")?.optString("modified")?.trim()
+                    ?.takeIf { it.isNotEmpty() && it != "null" }
+                files += LocalSendFileDto(id, fileName, size, fileType, sha, preview, modified)
+            }
+            if (files.isEmpty()) return@runCatching null
+            LocalSendPrepareUpload(device, files)
+        }.getOrNull()
+    }
 
     fun prepareUploadRequestJson(
         alias: String,
@@ -241,22 +245,24 @@ internal object LocalSendProtocol {
         }.toString()
     }
 
-    fun parsePrepareUploadResponse(json: String): LocalSendUploadSession? = runCatching {
-        val root = JSONObject(json)
-        val sessionId = root.optString("sessionId").trim()
-        if (sessionId.isEmpty()) return null
-        val tokens = LinkedHashMap<String, String>()
-        val files = root.optJSONObject("files")
-        if (files != null) {
-            val keys = files.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                val token = files.optString(key)
-                if (token.isNotEmpty()) tokens[key] = token
+    fun parsePrepareUploadResponse(json: String): LocalSendUploadSession? {
+        return runCatching {
+            val root = JSONObject(json)
+            val sessionId = root.optString("sessionId").trim()
+            if (sessionId.isEmpty()) return@runCatching null
+            val tokens = LinkedHashMap<String, String>()
+            val files = root.optJSONObject("files")
+            if (files != null) {
+                val keys = files.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val token = files.optString(key)
+                    if (token.isNotEmpty()) tokens[key] = token
+                }
             }
-        }
-        LocalSendUploadSession(sessionId, tokens)
-    }.getOrNull()
+            LocalSendUploadSession(sessionId, tokens)
+        }.getOrNull()
+    }
 
     fun prepareUploadResponseJson(sessionId: String, files: Map<String, String>): String {
         val map = JSONObject()

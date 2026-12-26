@@ -42,7 +42,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -167,9 +169,18 @@ internal fun LocalSendReceiveDialog(onDismiss: () -> Unit) {
                         }
                     }
                 )
-                discovery.start()
-                discovery.announce()
+                try {
+                    discovery.start()
+                    discovery.announce()
+                } catch (e: Exception) {
+                    runCatching { server.stop() }
+                    throw e
+                }
                 val created = LocalSendSetup(identity, server, discovery, port)
+                if (!isActive) {
+                    stopQuietly(created)
+                    throw CancellationException("LocalSend screen closed")
+                }
                 holder.set(created)
                 Result.success(created)
             } catch (e: Exception) {
@@ -443,9 +454,18 @@ internal fun LocalSendSendDialog(book: BookEntity, onDismiss: () -> Unit) {
                         }
                     }
                 )
-                discovery.start()
-                discovery.announce()
+                try {
+                    discovery.start()
+                    discovery.announce()
+                } catch (e: Exception) {
+                    runCatching { server.stop() }
+                    throw e
+                }
                 val created = LocalSendSetup(identity, server, discovery, port)
+                if (!isActive) {
+                    stopQuietly(created)
+                    throw CancellationException("LocalSend screen closed")
+                }
                 holder.set(created)
                 Result.success(created)
             } catch (e: Exception) {
