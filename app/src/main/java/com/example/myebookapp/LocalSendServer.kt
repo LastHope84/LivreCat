@@ -359,8 +359,8 @@ internal class LocalSendServer(
         if (sessionId.isEmpty() || fileId.isEmpty() || token.isEmpty()) {
             throw HttpError(400, "Missing parameters")
         }
-        val session: ActiveSession
-        val entry: SessionFile
+        var session: ActiveSession? = null
+        var entry: SessionFile? = null
         synchronized(lock) {
             val active = activeSession ?: throw HttpError(403, "Invalid token or IP address")
             if (active.sessionId != sessionId || active.senderIp != req.remoteIp) {
@@ -375,8 +375,10 @@ internal class LocalSendServer(
             session = active
             entry = found
         }
+        val activeSessionRef = session ?: throw HttpError(500, "Upload session missing")
+        val fileEntry = entry ?: throw HttpError(500, "Upload file missing")
         val sessionDir = File(incomingDir, sessionId).apply { mkdirs() }
-        var target = File(sessionDir, LocalSendProtocol.sanitizeFileName(entry.dto.fileName))
+        var target = File(sessionDir, LocalSendProtocol.sanitizeFileName(fileEntry.dto.fileName))
         var suffix = 2
         while (target.exists()) {
             val base = target.name.substringBeforeLast('.', target.name)
@@ -386,41 +388,41 @@ internal class LocalSendServer(
         }
         var sha = ""
         try {
-            val maxBytes = maxOf(entry.dto.size, 0L)
+            val maxBytes = maxOf(fileEntry.dto.size, 0L)
             val (received, digest) = req.saveBodyToFile(target, maxBytes)
             sha = digest
-            if (received != entry.dto.size) {
+            if (received != fileEntry.dto.size) {
                 target.delete()
                 throw HttpError(500, "Size mismatch")
             }
-            val expected = entry.dto.sha256?.trim().orEmpty()
+            val expected = fileEntry.dto.sha256?.trim().orEmpty()
             if (expected.isNotEmpty() && !expected.equals(sha, ignoreCase = true)) {
                 target.delete()
                 throw HttpError(422, "Checksum mismatch")
             }
         } catch (e: HttpError) {
             if (e.status == 422 || e.status == 500) {
-                synchronized(lock) { if (entry.status == "IN_PROGRESS") entry.status = "PENDING" }
+                synchronized(lock) { if (fileEntry.status == "IN_PROGRESS") fileEntry.status = "PENDING" }
             } else {
                 target.delete()
-                synchronized(lock) { if (entry.status == "IN_PROGRESS") entry.status = "PENDING" }
+                synchronized(lock) { if (fileEntry.status == "IN_PROGRESS") fileEntry.status = "PENDING" }
             }
             throw e
         } catch (e: Exception) {
             target.delete()
-            synchronized(lock) { if (entry.status == "IN_PROGRESS") entry.status = "PENDING" }
+            synchronized(lock) { if (fileEntry.status == "IN_PROGRESS") fileEntry.status = "PENDING" }
             throw HttpError(500, "Could not save file")
         }
         var allDone = false
         var receivedCount = 0
         synchronized(lock) {
-            entry.status = "DONE"
-            session.completed++
-            receivedCount = session.completed
-            allDone = session.files.values.all { it.status == "DONE" }
-            if (allDone && activeSession === session) activeSession = null
+            fileEntry.status = "DONE"
+            activeSessionRef.completed++
+            receivedCount = activeSessionRef.completed
+            allDone = activeSessionRef.files.values.all { it.status == "DONE" }
+            if (allDone && activeSession === activeSessionRef) activeSession = null
         }
-        listener.onFileReceived(LocalSendReceivedFile(sessionId, fileId, entry.dto.fileName, target, target.length()))
+        listener.onFileReceived(LocalSendReceivedFile(sessionId, fileId, fileEntry.dto.fileName, target, target.length()))
         if (allDone) listener.onTransferFinished(sessionId, receivedCount)
         return HttpResponse(200, null, ByteArray(0))
     }

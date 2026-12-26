@@ -109,8 +109,8 @@ class LocalSendTest(unittest.TestCase):
             'LocalSendIncomingOffer', 'fun accept()', 'fun decline()',
             'Blocked by another session', 'Fingerprint does not match the client certificate',
             'Checksum mismatch', 'Size mismatch', 'Invalid token or IP address',
-            'maxOf(entry.dto.size, 0L)', 'MessageDigest.getInstance("SHA-256")',
-            'target.delete()', 'File(sessionDir, LocalSendProtocol.sanitizeFileName(entry.dto.fileName))',
+            'maxOf(fileEntry.dto.size, 0L)', 'MessageDigest.getInstance("SHA-256")',
+            'target.delete()', 'File(sessionDir, LocalSendProtocol.sanitizeFileName(fileEntry.dto.fileName))',
             'incomingDir', 'HttpError(422', 'HttpError(409',
         ):
             self.assertIn(token, SERVER)

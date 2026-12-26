@@ -301,7 +301,7 @@ internal object LocalSendProtocol {
         val cleaned = raw.replace('\\', '_').replace('/', '_')
             .replace(Regex("[\\x00-\\x1F\\x7F]"), "_")
             .trim().trim('.')
-        if (cleaned.isEmpty()) return "file"
+        if (cleaned.isEmpty() || cleaned.all { it == '_' || it == '.' }) return "file"
         if (cleaned.length <= 180) return cleaned
         val dot = cleaned.lastIndexOf('.')
         val ext = if (dot > 0 && cleaned.length - dot <= 16) cleaned.substring(dot) else ""
