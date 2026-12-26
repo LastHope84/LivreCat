@@ -42,6 +42,7 @@ class LocalSendTest(unittest.TestCase):
         self.assertIn('LocalSendSendDialog(', MAIN)
         self.assertIn('{ localsendEnabled = it }', MAIN)
         self.assertIn('Text("Send via LocalSend")', DETAILS)
+        self.assertIn('current.discovery.scanSubnet()', DIALOGS)
         self.assertIn('onLocalSend = if (localsendEnabled) {', MAIN)
         # No LocalSend work happens in MainActivity itself; only the opt-in screens open sockets.
         self.assertNotIn('LocalSendServer', MAIN)
@@ -130,6 +131,7 @@ class LocalSendTest(unittest.TestCase):
             'LocalSendProtocol.errorMessageForStatus', 'runCatching { cancel(peer, identity, session.sessionId) }',
             'LocalSendIdentity.sha256Hex(file, uppercase = false)',
             'PREPARE_READ_TIMEOUT_MS', 'HostnameVerifier',
+            'fun discoverAt(', 'serverCertificates', 'expectedFingerprint = null',
         ):
             self.assertIn(token, CLIENT)
         self.assertIn('Text("PIN shown on the receiver")', DIALOGS)
@@ -144,10 +146,14 @@ class LocalSendTest(unittest.TestCase):
             'MulticastSocket', 'createMulticastLock', 'acquire()',
             'release()', 'joinGroup', 'announce()',
             'multicastAnnouncementJson', 'onAnnouncement', 'onDevice',
-            'socket?.close()', 'running.getAndSet(false)',
+            'closeSockets()', 'item.socket.close()', 'running.getAndSet(false)',
             'openLocalSendDiscoverySocket',
             'MulticastSocket(null as SocketAddress?)',
             'attempt(0)',
+            'ms.networkInterface = iface',
+            'scanSubnet()',
+            'LocalSendClient.discoverAt(',
+            'targets += host',
         ):
             self.assertIn(token, DISCOVERY)
         self.assertIn('DisposableEffect(Unit)', DIALOGS)
@@ -204,7 +210,8 @@ class LocalSendTest(unittest.TestCase):
                       'identityGeneratesAValidSelfSignedCertificateAndPersists',
                       'serverAndClientCompleteARegisterAndTransferOverMutualTls',
             'discoverySocketUsesUnboundConstructorAndBindsRequestedPort',
-            'discoverySocketFallsBackWhenPreferredPortIsTaken'):
+            'discoverySocketFallsBackWhenPreferredPortIsTaken',
+            'discoveryProbeFindsLocalSendServerAndReadsCertificateFingerprint'):
             self.assertIn(token, KOTLIN_TEST)
 
 

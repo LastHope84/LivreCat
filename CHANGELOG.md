@@ -3,6 +3,10 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.3]
+### Fixed
+- **LocalSend discovery on real Wi-Fi networks.** LivreCat now opens one multicast socket per network interface and pins each to that interface, like the official LocalSend app, so announcements actually leave through Wi-Fi instead of whichever route the system picks. If nothing answers within 1.5 seconds — including networks or firewalls that drop multicast — it also probes the local subnet with short register requests, which both finds the other LocalSend device and announces LivreCat to it; **Scan again** repeats both. This applies to sending and receiving.
+
 ## [2.3.2]
 ### Fixed
 - **LocalSend could not start (“already bound”).** The discovery socket was created already bound to an ephemeral UDP port and then tried to bind the LocalSend discovery port 53317, so both **Send via LocalSend** and **Receive via LocalSend** failed with “Could not start LocalSend: already bound.” The socket is now created unbound, binds the LocalSend discovery port normally, and falls back to a free port if another LocalSend app already holds it so announcements and device registration still work. Also makes the 2.3.1 annotated-PDF LocalSend transfer usable end to end.

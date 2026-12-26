@@ -6,6 +6,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.security.cert.X509Certificate
 import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.HttpsURLConnection
 
@@ -52,6 +53,79 @@ internal object LocalSendClient {
             throw e
         } catch (e: Exception) {
             throw LocalSendException("Could not reach ${peer.alias} on this Wi-Fi.")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /**
+     * Probes one address with POST /api/localsend/v2/register, used by the
+     * subnet-scan fallback when multicast cannot cross the network. The peer is
+     * not known yet, so HTTPS accepts any valid LocalSend certificate and the
+     * certificate fingerprint becomes the device identity.
+     */
+    fun discoverAt(
+        host: String,
+        port: Int,
+        protocol: String,
+        identity: LocalSendIdentity,
+        alias: String,
+        deviceModel: String?,
+        localPort: Int,
+        connectTimeoutMs: Int = 600,
+        readTimeoutMs: Int = 900
+    ): LocalSendProtocol.LocalSendDevice? {
+        val normalized = LocalSendProtocol.normalizeProtocol(protocol)
+        val https = normalized == "https"
+        val probe = LocalSendProtocol.LocalSendDevice(
+            alias = host,
+            fingerprint = "",
+            ip = host,
+            port = port,
+            protocol = normalized
+        )
+        val url = LocalSendProtocol.baseUrl(probe) + "/api/localsend/v2/register"
+        val payload = LocalSendProtocol.registerInfoJson(alias, deviceModel, identity.fingerprint, localPort)
+            .toByteArray(Charsets.UTF_8)
+        val connection = open(url, identity, expectedFingerprint = null, connectTimeoutMs, readTimeoutMs)
+        return try {
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            connection.setRequestProperty("Accept", "application/json")
+            connection.setFixedLengthStreamingMode(payload.size)
+            connection.outputStream.use { it.write(payload) }
+            val (code, response) = readResponse(connection)
+            if (code != 200) {
+                null
+            } else {
+                val parsed = LocalSendProtocol.parseRegisterResponse(
+                    response.toString(Charsets.UTF_8), probe
+                )
+                val certFingerprint = if (https) {
+                    runCatching {
+                        val cert = (connection as? HttpsURLConnection)
+                            ?.serverCertificates?.firstOrNull() as? X509Certificate
+                        cert?.let { LocalSendIdentity.fingerprintOf(it) }
+                    }.getOrNull()
+                } else null
+                val fingerprint = certFingerprint ?: parsed?.fingerprint.orEmpty()
+                if (parsed == null || fingerprint.isBlank() ||
+                    fingerprint.equals(identity.fingerprint, ignoreCase = true)
+                ) {
+                    null
+                } else {
+                    parsed.copy(
+                        alias = parsed.alias.ifBlank { host },
+                        ip = host,
+                        port = port,
+                        protocol = normalized,
+                        fingerprint = fingerprint
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            null
         } finally {
             connection.disconnect()
         }

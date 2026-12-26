@@ -10,6 +10,10 @@ import java.net.MulticastSocket
 import java.net.NetworkInterface
 import java.net.SocketAddress
 import java.net.SocketException
+import java.util.LinkedHashSet
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -65,9 +69,12 @@ internal class LocalSendDiscovery(
 
     private val appContext = context.applicationContext
     private val running = AtomicBoolean(false)
-    @Volatile private var socket: MulticastSocket? = null
-    private var receiveThread: Thread? = null
+    private val scanning = AtomicBoolean(false)
+    @Volatile private var sockets: List<BoundSocket> = emptyList()
+    @Volatile private var scanExecutor: java.util.concurrent.ExecutorService? = null
     private var multicastLock: WifiManager.MulticastLock? = null
+
+    private data class BoundSocket(val socket: MulticastSocket, val thread: Thread)
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
@@ -78,38 +85,54 @@ internal class LocalSendDiscovery(
                 acquire()
             }
             val group = InetAddress.getByName(LocalSendProtocol.MULTICAST_GROUP)
-            val ms = openLocalSendDiscoverySocket().apply {
-                runCatching { timeToLive = 1 }
-            }
-            var joined = false
-            val interfaces = NetworkInterface.getNetworkInterfaces()
+            val bound = ArrayList<BoundSocket>()
+            var joinedAny = false
+            val interfaces = runCatching { NetworkInterface.getNetworkInterfaces() }.getOrNull()
             while (interfaces != null && interfaces.hasMoreElements()) {
                 val iface = interfaces.nextElement()
                 if (!iface.isUp || iface.isLoopback || !iface.supportsMulticast()) continue
                 val hasIpv4 = iface.inetAddresses.toList().any { it is Inet4Address }
                 if (!hasIpv4) continue
-                val ok = runCatching {
+                val ms = runCatching { openLocalSendDiscoverySocket() }.getOrNull() ?: continue
+                val joined = runCatching {
                     ms.joinGroup(InetSocketAddress(group, LocalSendProtocol.DEFAULT_PORT), iface)
                 }.isSuccess
-                if (ok) joined = true
+                if (!joined) {
+                    runCatching { ms.close() }
+                    continue
+                }
+                // A multicast socket sends on one interface only; pin it so
+                // announcements actually leave through this Wi-Fi adapter.
+                runCatching { ms.networkInterface = iface }
+                runCatching { ms.timeToLive = 1 }
+                val thread = Thread({ receiveLoop(ms) }, "localsend-discovery").apply {
+                    isDaemon = true
+                    start()
+                }
+                bound += BoundSocket(ms, thread)
+                joinedAny = true
             }
-            if (!joined) runCatching { ms.joinGroup(group) }
-            socket = ms
-            receiveThread = Thread({ receiveLoop(ms) }, "localsend-discovery").apply {
-                isDaemon = true
-                start()
+            if (!joinedAny) {
+                val ms = openLocalSendDiscoverySocket()
+                runCatching { ms.joinGroup(group) }
+                runCatching { ms.timeToLive = 1 }
+                val thread = Thread({ receiveLoop(ms) }, "localsend-discovery").apply {
+                    isDaemon = true
+                    start()
+                }
+                bound += BoundSocket(ms, thread)
             }
+            sockets = bound
         } catch (e: Exception) {
             running.set(false)
-            runCatching { socket?.close() }
-            socket = null
+            closeSockets()
             runCatching { multicastLock?.release() }
             multicastLock = null
             throw e
         }
     }
 
-    /** Sends the protocol's three-announcement burst so peers register with our server. */
+    /** Sends the protocol's three-announcement burst on every local interface. */
     fun announce() {
         if (!running.get()) return
         Thread({
@@ -124,19 +147,110 @@ internal class LocalSendDiscovery(
                         alias, deviceModel, identity.fingerprint, port
                     )
                     val bytes = json.toByteArray(Charsets.UTF_8)
-                    val packet = DatagramPacket(
-                        bytes,
-                        bytes.size,
-                        InetAddress.getByName(LocalSendProtocol.MULTICAST_GROUP),
-                        LocalSendProtocol.DEFAULT_PORT
-                    )
-                    socket?.send(packet)
+                    val group = InetAddress.getByName(LocalSendProtocol.MULTICAST_GROUP)
+                    for (item in sockets) {
+                        val packet = DatagramPacket(
+                            bytes, bytes.size, group, LocalSendProtocol.DEFAULT_PORT
+                        )
+                        runCatching { item.socket.send(packet) }
+                    }
                 }
             }
         }, "localsend-announce").apply {
             isDaemon = true
             start()
         }
+    }
+
+    /**
+     * Probes the local /24 subnets with POST /api/localsend/v2/register, the
+     * protocol's fallback for networks that do not pass UDP multicast. Those
+     * requests also announce LivreCat to the other device, so the fallback
+     * works for both sending and receiving.
+     */
+    fun scanSubnet() {
+        if (!running.get() || !scanning.compareAndSet(false, true)) return
+        val localIps = localIpv4Addresses()
+        if (localIps.isEmpty()) {
+            scanning.set(false)
+            return
+        }
+        val localPort = portProvider()
+        val executor = Executors.newFixedThreadPool(24) { runnable ->
+            Thread(runnable, "localsend-scan").apply { isDaemon = true }
+        }
+        scanExecutor = executor
+        Thread({
+            try {
+                val own = localIps.mapNotNull { it.hostAddress }.toSet()
+                val found = ConcurrentHashMap.newKeySet<String>()
+                val targets = LinkedHashSet<String>()
+                for (address in localIps) {
+                    val bytes = address.address
+                    if (bytes.size != 4) continue
+                    val prefix = "${bytes[0].toInt() and 0xFF}." +
+                        "${bytes[1].toInt() and 0xFF}." +
+                        "${bytes[2].toInt() and 0xFF}"
+                    for (last in 1..254) {
+                        val host = "$prefix.$last"
+                        if (host !in own) targets += host
+                    }
+                }
+                for (host in targets) {
+                    if (!running.get()) break
+                    val submitted = runCatching {
+                        executor.execute {
+                            if (!running.get()) return@execute
+                            val device = LocalSendClient.discoverAt(
+                                host = host,
+                                port = LocalSendProtocol.DEFAULT_PORT,
+                                protocol = "https",
+                                identity = identity,
+                                alias = alias,
+                                deviceModel = deviceModel,
+                                localPort = localPort
+                            )
+                            if (device != null && running.get() && found.add(device.fingerprint)) {
+                                listener.onDevice(device)
+                            }
+                        }
+                    }.isSuccess
+                    if (!submitted) break
+                }
+                executor.shutdown()
+                while (running.get() && !executor.awaitTermination(200, TimeUnit.MILLISECONDS)) {
+                    // Wait for the probes to finish or the screen to close.
+                }
+                if (!running.get()) executor.shutdownNow()
+            } catch (_: Exception) {
+                runCatching { executor.shutdownNow() }
+            } finally {
+                scanning.set(false)
+                if (scanExecutor === executor) scanExecutor = null
+            }
+        }, "localsend-scan-dispatcher").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun localIpv4Addresses(): List<Inet4Address> {
+        val result = LinkedHashSet<Inet4Address>()
+        val interfaces = runCatching { NetworkInterface.getNetworkInterfaces() }.getOrNull()
+            ?: return emptyList()
+        while (interfaces.hasMoreElements()) {
+            val iface = interfaces.nextElement()
+            if (!iface.isUp || iface.isLoopback) continue
+            val name = iface.name.lowercase()
+            // Skip cellular/VPN adapters: only the local Wi-Fi/LAN subnet is useful.
+            if (listOf("rmnet", "ccmni", "pdp", "tun", "dummy").any { name.startsWith(it) }) continue
+            for (address in iface.inetAddresses.toList()) {
+                if (address is Inet4Address && !address.isLoopbackAddress && !address.isLinkLocalAddress) {
+                    result += address
+                }
+            }
+        }
+        return result.toList()
     }
 
     private fun receiveLoop(ms: MulticastSocket) {
@@ -160,12 +274,20 @@ internal class LocalSendDiscovery(
         }
     }
 
+    private fun closeSockets() {
+        val current = sockets
+        sockets = emptyList()
+        for (item in current) {
+            runCatching { item.socket.close() }
+            item.thread.interrupt()
+        }
+    }
+
     fun stop() {
         if (!running.getAndSet(false)) return
-        runCatching { socket?.close() }
-        socket = null
-        receiveThread?.interrupt()
-        receiveThread = null
+        closeSockets()
+        scanExecutor?.shutdownNow()
+        scanExecutor = null
         runCatching { multicastLock?.release() }
         multicastLock = null
     }

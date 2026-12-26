@@ -141,6 +141,57 @@ class LocalSendTest {
         }
     }
 
+    @Test fun discoveryProbeFindsLocalSendServerAndReadsCertificateFingerprint() {
+        val serverDir = tempDir("localsend-probe-server")
+        val clientDir = tempDir("localsend-probe-client")
+        val incoming = tempDir("localsend-probe-incoming")
+        var server: LocalSendServer? = null
+        try {
+            val serverIdentity = LocalSendIdentity.loadOrCreate(serverDir)
+            val clientIdentity = LocalSendIdentity.loadOrCreate(clientDir)
+            server = LocalSendServer(
+                identity = serverIdentity,
+                alias = LocalSendProtocol.ALIAS,
+                deviceModel = "JVM Test",
+                incomingDir = incoming,
+                receiveEnabled = false,
+                listener = object : LocalSendServer.Listener {}
+            )
+            val port = server.start(0)
+            val device = LocalSendClient.discoverAt(
+                host = "127.0.0.1",
+                port = port,
+                protocol = "https",
+                identity = clientIdentity,
+                alias = "LivreCat Probe",
+                deviceModel = "JVM",
+                localPort = 54445
+            )
+            assertNotNull(device)
+            assertEquals(LocalSendProtocol.ALIAS, device!!.alias)
+            assertEquals("127.0.0.1", device.ip)
+            assertEquals(port, device.port)
+            assertEquals(serverIdentity.fingerprint, device.fingerprint)
+            // Probing our own server must not list us as another device.
+            assertNull(
+                LocalSendClient.discoverAt(
+                    host = "127.0.0.1",
+                    port = port,
+                    protocol = "https",
+                    identity = serverIdentity,
+                    alias = "LivreCat Probe",
+                    deviceModel = "JVM",
+                    localPort = port
+                )
+            )
+        } finally {
+            runCatching { server?.stop() }
+            serverDir.deleteRecursively()
+            clientDir.deleteRecursively()
+            incoming.deleteRecursively()
+        }
+    }
+
     @Test fun identityGeneratesAValidSelfSignedCertificateAndPersists() {
         val dir = tempDir("localsend-id")
         try {

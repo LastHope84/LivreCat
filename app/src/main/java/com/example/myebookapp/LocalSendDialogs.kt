@@ -44,6 +44,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -195,6 +196,12 @@ internal fun LocalSendReceiveDialog(onDismiss: () -> Unit) {
             error = "Could not start LocalSend: ${it.localizedMessage ?: "unknown error"}."
             status = "Not listening"
         }
+    }
+
+    LaunchedEffect(setup) {
+        val current = setup ?: return@LaunchedEffect
+        delay(1_500)
+        if (devices.isEmpty()) current.discovery.scanSubnet()
     }
 
     Dialog(
@@ -481,6 +488,12 @@ internal fun LocalSendSendDialog(book: BookEntity, onDismiss: () -> Unit) {
         }
     }
 
+    LaunchedEffect(setup) {
+        val current = setup ?: return@LaunchedEffect
+        delay(1_500)
+        if (devices.isEmpty() && !sent) current.discovery.scanSubnet()
+    }
+
     Dialog(
         onDismissRequest = { if (!sending) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -607,6 +620,7 @@ internal fun LocalSendSendDialog(book: BookEntity, onDismiss: () -> Unit) {
                         OutlinedButton(
                             onClick = {
                                 setup?.discovery?.announce()
+                                setup?.discovery?.scanSubnet()
                                 status = "Scanning for LocalSend devices on this Wi-Fi…"
                                 error = null
                             },
