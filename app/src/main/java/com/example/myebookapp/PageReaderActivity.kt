@@ -2344,43 +2344,68 @@ private fun DocumentPage(
                             }
                         } else {
                             val pageUnit = min(basePageWidth, basePageHeight).coerceAtLeast(1f)
-                            detectDragGestures(
-                                onDragStart = { start ->
-                                    val base = annotationBasePoint(start)
+                            val isStroke = tool == PdfAnnotationTool.PEN || tool == PdfAnnotationTool.HIGHLIGHTER
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val startBase = annotationBasePoint(down.position)
+                                if (startBase == null) return@awaitEachGesture
+                                liveStroke = if (isStroke) listOf(startBase) else emptyList()
+                                liveShape = if (isStroke) null else startBase to startBase
+                                down.consume()
+                                var cancelled = false
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    if (event.changes.count { it.pressed } > 1) {
+                                        cancelled = true
+                                        break
+                                    }
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) break
+                                    val base = annotationBasePoint(change.position)
+                                    if (base != null) {
+                                        if (isStroke) {
+                                            val last = liveStroke.lastOrNull()
+                                            if (last == null) {
+                                                liveStroke = listOf(base)
+                                            } else {
+                                                val dx = (base.x - last.x) * basePageWidth
+                                                val dy = (base.y - last.y) * basePageHeight
+                                                if (hypot(dx, dy) >= max(1f, pageUnit * 0.0025f)) {
+                                                    liveStroke = liveStroke + base
+                                                }
+                                            }
+                                        } else {
+                                            val start = liveShape?.first ?: base
+                                            liveShape = start to base
+                                        }
+                                    }
+                                    change.consume()
+                                }
+                                if (cancelled) {
                                     liveStroke = emptyList()
                                     liveShape = null
-                                    if (base != null) {
-                                        if (tool == PdfAnnotationTool.PEN || tool == PdfAnnotationTool.HIGHLIGHTER) {
-                                            liveStroke = listOf(base)
-                                        } else {
-                                            liveShape = base to base
-                                        }
+                                } else if (isStroke) {
+                                    val path = liveStroke
+                                    liveStroke = emptyList()
+                                    if (path.isNotEmpty()) {
+                                        onAddAnnotation(
+                                            PdfAnnotationDraft(
+                                                pageIndex = index,
+                                                kind = annotationKindFor(tool),
+                                                color = annotationColor,
+                                                opacity = annotationOpacity,
+                                                width = annotationWidth,
+                                                payload = PdfAnnotationPayload.Strokes(listOf(path))
+                                            )
+                                        )
                                     }
-                                },
-                                onDrag = drag@{ change, _ ->
-                                    change.consume()
-                                    val base = annotationBasePoint(change.position) ?: return@drag
-                                    if (tool == PdfAnnotationTool.PEN || tool == PdfAnnotationTool.HIGHLIGHTER) {
-                                        val last = liveStroke.lastOrNull()
-                                        if (last == null) {
-                                            liveStroke = listOf(base)
-                                        } else {
-                                            val dx = (base.x - last.x) * basePageWidth
-                                            val dy = (base.y - last.y) * basePageHeight
-                                            if (hypot(dx, dy) >= max(1f, pageUnit * 0.0025f)) {
-                                                liveStroke = liveStroke + base
-                                            }
-                                        }
-                                    } else {
-                                        val start = liveShape?.first ?: base
-                                        liveShape = start to base
-                                    }
-                                },
-                                onDragEnd = {
-                                    if (tool == PdfAnnotationTool.PEN || tool == PdfAnnotationTool.HIGHLIGHTER) {
-                                        val path = liveStroke
-                                        liveStroke = emptyList()
-                                        if (path.isNotEmpty()) {
+                                } else {
+                                    val shape = liveShape
+                                    liveShape = null
+                                    if (shape != null) {
+                                        val dx = (shape.second.x - shape.first.x) * basePageWidth
+                                        val dy = (shape.second.y - shape.first.y) * basePageHeight
+                                        if (hypot(dx, dy) >= max(6f, pageUnit * 0.01f)) {
                                             onAddAnnotation(
                                                 PdfAnnotationDraft(
                                                     pageIndex = index,
@@ -2388,39 +2413,16 @@ private fun DocumentPage(
                                                     color = annotationColor,
                                                     opacity = annotationOpacity,
                                                     width = annotationWidth,
-                                                    payload = PdfAnnotationPayload.Strokes(listOf(path))
+                                                    payload = PdfAnnotationPayload.Shape(
+                                                        shape.first.x, shape.first.y,
+                                                        shape.second.x, shape.second.y
+                                                    )
                                                 )
                                             )
                                         }
-                                    } else {
-                                        val shape = liveShape
-                                        liveShape = null
-                                        if (shape != null) {
-                                            val dx = (shape.second.x - shape.first.x) * basePageWidth
-                                            val dy = (shape.second.y - shape.first.y) * basePageHeight
-                                            if (hypot(dx, dy) >= max(6f, pageUnit * 0.01f)) {
-                                                onAddAnnotation(
-                                                    PdfAnnotationDraft(
-                                                        pageIndex = index,
-                                                        kind = annotationKindFor(tool),
-                                                        color = annotationColor,
-                                                        opacity = annotationOpacity,
-                                                        width = annotationWidth,
-                                                        payload = PdfAnnotationPayload.Shape(
-                                                            shape.first.x, shape.first.y,
-                                                            shape.second.x, shape.second.y
-                                                        )
-                                                    )
-                                                )
-                                            }
-                                        }
                                     }
-                                },
-                                onDragCancel = {
-                                    liveStroke = emptyList()
-                                    liveShape = null
                                 }
-                            )
+                            }
                         }
                     }
                 } else Modifier
