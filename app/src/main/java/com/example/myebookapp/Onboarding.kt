@@ -72,7 +72,7 @@ internal fun WelcomeTutorialDialog(
                         Spacer(Modifier.height(10.dp))
                         Text("Restore a backup", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "To restore, tap Restore a backup below and pick the .zip file saved by Settings → Back up. Restore replaces the library on this phone with the backup after asking, and never touches your original book files. On a new phone, add your book folders again afterward. When backing up, choose Include book files to carry the app's imported and converted copies too.",
+                            "To restore, tap Restore a backup below and pick the .zip file saved by Settings → Back up. Restore replaces the library on this phone with the backup after asking, and never touches your original book files. On a new phone, add your book folders again afterward. When backing up, choose Include book files to carry the app's imported, converted and created copies too.",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Spacer(Modifier.height(14.dp))

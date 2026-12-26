@@ -98,6 +98,14 @@ Implemented in 2.1.0, with the two-page welcome in 2.1.1 and the separate New & 
   empty-library starter card and once-only contextual tips. Replayable from
   Settings, never blocking, no new permissions or dependencies.
 
+### v2.2.1 — Created shelf for new EPUBs (requested 2026-12-26)
+- Books made with Create a new EPUB get a dedicated **Created** shelf in the
+  library (shown once at least one exists) and a dedicated
+  `Downloads/MyEbookApp/Created` folder for their convenience copies.
+  Existing created books are placed on the shelf automatically, and created
+  EPUB files travel in backups. In testing via experimental builds; v2.0.8
+  remains the stable release.
+
 ### v2.2 — LocalSend support (requested 2026-12-26)
 - Opt-in LocalSend v2.2 sender and receiver (New & import → Receive via LocalSend;
   book details → Send via LocalSend), mutual TLS with a local device identity,

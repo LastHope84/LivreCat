@@ -15,8 +15,8 @@ object FileOpener {
         val uri = Uri.parse(uriString)
         if (uri.scheme == "file") {
             val path = uri.path ?: return uriString
-            val idx = path.indexOf("/converted_epubs/")
-            return if (idx >= 0) "App Storage" + path.substring(idx) else path
+            val idx = listOf("/created_epubs/", "/converted_epubs/").map { path.indexOf(it) }.filter { it >= 0 }.minOrNull()
+            return if (idx != null) "App Storage" + path.substring(idx) else path
         }
         val docId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
             ?: runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
@@ -66,7 +66,7 @@ object FileOpener {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("Book Path", readable))
         return if (uri.scheme == "file") {
-            "Converted EPUB is in private App Storage — path copied to clipboard."
+            "Book is in private App Storage — path copied to clipboard."
         } else {
             "No file manager accepted this folder link — path copied to clipboard."
         }

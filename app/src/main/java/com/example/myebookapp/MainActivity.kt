@@ -53,6 +53,7 @@ enum class LibraryTab(val title: String, val sourceFormat: String? = null) {
     EPUB("EPUB"), COMICS("Comics (CBR/CBZ)"), PDFS("PDF"),
     TXT("TXT", "TXT"), HTML("HTML", "HTML"), FB2("FB2", "FB2"),
     DOC("DOC", "DOC"), DOCX("DOCX", "DOCX"), RTF("RTF", "RTF"), ODT("ODT", "ODT"),
+    CREATED("Created", "CREATED"),
     UNFILED("Not in a custom shelf")
 }
 data class PendingConvertTarget(val uri: Uri, val fileName: String, val existingBookId: Long? = null)
@@ -962,6 +963,9 @@ Spacer(Modifier.height(12.dp))
 listOf(LibraryTab.ALL, LibraryTab.RECENT, LibraryTab.FAV).forEach { t ->
     DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t) { selectTab(t) }
 }
+if (tabCount(LibraryTab.CREATED) > 0) {
+    DrawerTabItem(LibraryTab.CREATED, tabCount(LibraryTab.CREATED), selectedCustomId == null && activeSmartId == null && tab == LibraryTab.CREATED) { selectTab(LibraryTab.CREATED) }
+}
 
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
 DrawerSectionHeader("Reading status", statusExpanded) { statusExpanded = !statusExpanded }
@@ -973,7 +977,7 @@ if (statusExpanded) listOf(LibraryTab.READING, LibraryTab.TBR, LibraryTab.DONE).
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
 DrawerSectionHeader("Formats", formatsExpanded) { formatsExpanded = !formatsExpanded }
 if (formatsExpanded) {
-    val sourceTabs = LibraryTab.entries.filter { it.sourceFormat != null && tabCount(it) > 0 }
+    val sourceTabs = LibraryTab.entries.filter { it.sourceFormat != null && it != LibraryTab.CREATED && tabCount(it) > 0 }
     (listOf(LibraryTab.EPUB, LibraryTab.PDFS, LibraryTab.COMICS) + sourceTabs + listOf(LibraryTab.CONV)).forEach { t ->
         DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t) { selectTab(t) }
     }
@@ -1221,6 +1225,7 @@ if (showStarter) {
         else if (activeSmart != null) "No books match this smart shelf yet. Try loosening its filter."
         else if (selectedCustomId != null) "No books on this shelf yet. Open a book in All Books and choose Custom shelves."
         else if (tab == LibraryTab.FAV) "No favorites yet. Open a book to add it to Favorites."
+        else if (tab == LibraryTab.CREATED) "Books you make with New EPUB file will appear here."
         else if (tab in listOf(LibraryTab.READING, LibraryTab.TBR, LibraryTab.DONE)) "No books on this shelf yet. Open a book in All Books to choose its shelf."
         else "No books here yet."
     Text(message, modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium)

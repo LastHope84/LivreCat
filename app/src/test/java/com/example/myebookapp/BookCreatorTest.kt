@@ -97,4 +97,9 @@ class BookCreatorTest {
             assertEquals(BookCreator.DEFAULT_CSS, style)
         }
     }
+
+    @Test fun createdBooksUseTheCreatedShelfAndDownloadsFolder() {
+        assertEquals("CREATED", BookCreator.SOURCE_FORMAT)
+        assertEquals("Created", BookCreator.DOWNLOADS_FOLDER)
+    }
 }

@@ -27,7 +27,8 @@ data class BookEntity(
     val scanRootUri: String? = null,
     val scanParentId: String? = null,
     // The original format of a file that was converted to EPUB on import
-    // (TXT, HTML, FB2, DOC, DOCX, RTF, ODT); null for ordinary books.
+    // (TXT, HTML, FB2, DOC, DOCX, RTF, ODT), or "CREATED" for books written
+    // with Create a new EPUB; null for ordinary books.
     val sourceFormat: String? = null
 )
 
@@ -445,7 +446,7 @@ interface BookDao {
     }
 }
 
-@Database(entities = [BookEntity::class, BookFtsEntity::class, CustomShelf::class, CustomShelfBook::class, ConversionLink::class, QuoteEntity::class, BookmarkEntity::class, ReadingSessionEntity::class, RemovedBook::class], version = 15, exportSchema = false)
+@Database(entities = [BookEntity::class, BookFtsEntity::class, CustomShelf::class, CustomShelfBook::class, ConversionLink::class, QuoteEntity::class, BookmarkEntity::class, ReadingSessionEntity::class, RemovedBook::class], version = 16, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
     companion object {
@@ -509,7 +510,11 @@ abstract class AppDatabase : RoomDatabase() {
         internal val M1415 = object : Migration(14, 15) { override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE books ADD COLUMN sourceFormat TEXT")
         } }
-        fun getInstance(context: Context): AppDatabase = INSTANCE ?: synchronized(this) { INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "my_ebook_library.db").addMigrations(M12, M23, M34, M45, M56, M67, M78, M89, M910, M1011, M1112, M1213, M1314, M1415).build().also { INSTANCE = it } }
+        internal val M1516 = object : Migration(15, 16) { override fun migrate(db: SupportSQLiteDatabase) {
+            // Books made before the Created shelf existed still live in created_epubs.
+            db.execSQL("UPDATE books SET sourceFormat = 'CREATED' WHERE sourceFormat IS NULL AND uriString LIKE '%/created_epubs/%'")
+        } }
+        fun getInstance(context: Context): AppDatabase = INSTANCE ?: synchronized(this) { INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "my_ebook_library.db").addMigrations(M12, M23, M34, M45, M56, M67, M78, M89, M910, M1011, M1112, M1213, M1314, M1415, M1516).build().also { INSTANCE = it } }
     }
 }
 fun toFtsQuery(raw: String): String? {

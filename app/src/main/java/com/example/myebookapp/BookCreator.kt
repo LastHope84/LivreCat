@@ -15,6 +15,9 @@ import java.util.Locale
  * here keep that conversion testable without Android.
  */
 object BookCreator {
+    const val SOURCE_FORMAT = "CREATED"
+    const val DOWNLOADS_FOLDER = "Created"
+
     data class DraftChapter(val title: String, val body: String)
 
     data class DraftBook(
@@ -250,7 +253,7 @@ hr { border: 0; border-top: 1px solid #999; margin: 1em 0; }
             suffix++
         }
         file.outputStream().buffered().use { it.write(bytes) }
-        runCatching { ImportCopies.save(context, file) }
+        runCatching { ImportCopies.save(context, file, listOf(DOWNLOADS_FOLDER)) }
         val uri = Uri.fromFile(file)
         val cover = draft.coverBytes?.let { raw ->
             runCatching { BitmapFactory.decodeByteArray(raw, 0, raw.size) }.getOrNull()
@@ -274,7 +277,8 @@ hr { border: 0; border-top: 1px solid #999; margin: 1em 0; }
             lastLocatorJson = null,
             progressPercent = 0.0,
             lastOpenedAt = 0L,
-            metadataExtracted = true
+            metadataExtracted = true,
+            sourceFormat = SOURCE_FORMAT
         )
         val dao = AppDatabase.getInstance(context).bookDao()
         dao.clearRemoved(entry.uriString)

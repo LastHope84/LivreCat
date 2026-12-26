@@ -27,6 +27,7 @@ object AppFiles {
 
     private fun ownedRoots(context: Context) = listOf(
         File(context.filesDir, "imports"),
-        File(context.filesDir, "converted_epubs")
+        File(context.filesDir, "converted_epubs"),
+        File(context.filesDir, "created_epubs")
     )
 }

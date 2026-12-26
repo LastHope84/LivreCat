@@ -798,7 +798,7 @@ $points</navMap>
                     seriesIndex = meta?.seriesIndex ?: book.seriesIndex,
                     tags = meta?.tags ?: book.tags,
                     readingStatus = if (holdsCurrent) book.readingStatus else "NEW",
-                    sourceFormat = book.sourceFormat
+                    sourceFormat = book.sourceFormat?.takeUnless { it == BookCreator.SOURCE_FORMAT }
                 )
                 val id = dao.insertIgnore(entry)
                 check(id != -1L) { "Could not add \"${part.title}\" to the library." }

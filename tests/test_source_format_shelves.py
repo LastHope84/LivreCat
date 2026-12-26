@@ -79,16 +79,28 @@ class SourceFormatSqlTest(unittest.TestCase):
 
 class SourceFormatWiringTest(unittest.TestCase):
     def test_schema_migration_adds_source_format(self):
-        self.assertEqual(VERSION, 15)
+        self.assertEqual(VERSION, 16)
         self.assertIn('val sourceFormat: String? = null', DB)
         self.assertIn('Migration(14, 15)', DB)
         self.assertIn('M1415', DB)
         self.assertIn('ALTER TABLE books ADD COLUMN sourceFormat TEXT', DB)
+        self.assertIn('Migration(15, 16)', DB)
+        self.assertIn('M1516', DB)
+        migration = re.search(r"UPDATE books SET sourceFormat = 'CREATED'[^\"\n]+", DB)
+        self.assertIsNotNone(migration)
         old = sqlite3.connect(':memory:')
-        old.execute('CREATE TABLE books (id INTEGER PRIMARY KEY)')
-        old.execute('ALTER TABLE books ADD COLUMN sourceFormat TEXT')
-        columns = [row[1] for row in old.execute('PRAGMA table_info(books)')]
-        self.assertIn('sourceFormat', columns)
+        old.execute('CREATE TABLE books (id INTEGER PRIMARY KEY, uriString TEXT, sourceFormat TEXT)')
+        old.executemany(
+            'INSERT INTO books(id, uriString, sourceFormat) VALUES (?, ?, ?)',
+            [
+                (1, 'file:///data/user/0/io.github/app/files/created_epubs/One.epub', None),
+                (2, 'file:///data/user/0/io.github/app/files/imports/Two.epub', None),
+                (3, 'file:///data/user/0/io.github/app/files/created_epubs/Three.epub', 'TXT'),
+            ],
+        )
+        old.execute(migration.group(0))
+        rows = {row[0]: row[1] for row in old.execute('SELECT id, sourceFormat FROM books')}
+        self.assertEqual(rows, {1: 'CREATED', 2: None, 3: 'TXT'})
         old.close()
 
     def test_text_and_office_imports_remember_their_original_format(self):
@@ -101,7 +113,7 @@ class SourceFormatWiringTest(unittest.TestCase):
         for name in ('TXT', 'HTML', 'FB2', 'DOC', 'DOCX', 'RTF', 'ODT'):
             self.assertIn(f'{name}("{name}", "{name}")', MAIN)
         self.assertIn('sourceFormatCounts', MAIN)
-        self.assertIn('it.sourceFormat != null && tabCount(it) > 0', MAIN)
+        self.assertIn('it.sourceFormat != null && it != LibraryTab.CREATED && tabCount(it) > 0', MAIN)
         self.assertIn('dao.sourceFormatPaged(', MAIN)
         self.assertIn('dao.searchSourceFormatPaged(', MAIN)
         self.assertIn('dao.getSourceFormatIds(', MAIN)
@@ -109,8 +121,8 @@ class SourceFormatWiringTest(unittest.TestCase):
 
     def test_backup_and_split_keep_the_source_format(self):
         self.assertIn('put("sourceFormat", sourceFormat ?: JSONObject.NULL)', BACKUP)
-        self.assertIn('sourceFormat = optStringOrNull("sourceFormat")', BACKUP)
-        self.assertIn('sourceFormat = book.sourceFormat', SPLIT)
+        self.assertIn('sourceFormat = sourceFormatFor(uri, optStringOrNull("sourceFormat"))', BACKUP)
+        self.assertIn('sourceFormat = book.sourceFormat?.takeUnless { it == BookCreator.SOURCE_FORMAT }', SPLIT)
 
     def test_guides_describe_the_source_format_shelves(self):
         for text in (GUIDE, DOC):

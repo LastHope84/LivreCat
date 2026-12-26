@@ -20,7 +20,9 @@ class BookCreatorWiringTest(unittest.TestCase):
                       'fun validate(', 'fun buildEpub(', 'fun markdownToHtml(',
                       'fun loadCover(', 'suspend fun saveToLibrary(',
                       'TextEpubConverter.buildEpub(book)', 'created_epubs',
-                      'ImportCopies.save(context, file)'):
+                      'const val SOURCE_FORMAT = "CREATED"', 'const val DOWNLOADS_FOLDER = "Created"',
+                      'ImportCopies.save(context, file, listOf(DOWNLOADS_FOLDER))',
+                      'sourceFormat = SOURCE_FORMAT'):
             self.assertIn(token, CREATOR)
         self.assertIn('val stylesheet: String? = null', CONV)
         self.assertIn('book.stylesheet?.takeIf { it.isNotBlank() } ?: STYLE_CSS', CONV)
@@ -52,7 +54,8 @@ class BookCreatorWiringTest(unittest.TestCase):
             self.assertIn('New EPUB file', text)
             self.assertIn('**bold**', text)
             self.assertIn('Stylesheets', text)
-            self.assertIn('Downloads/MyEbookApp', text)
+            self.assertIn('Downloads/MyEbookApp/Created', text)
+            self.assertIn('Created shelf', text)
         self.assertIn('Create a new EPUB', README)
         for name in ('validationNeedsATitleAndText', 'markdownBecomesSafeFormattedHtml',
                      'buildCreatesRealEpubWithChaptersCoverAndCss',

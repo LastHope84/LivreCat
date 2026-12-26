@@ -51,7 +51,7 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
   plain readable baseline and links it into every chapter.
 - **Chapters**: see the spine as the reader meets it, remove a document, reorder the book.
 - **Metadata and covers** written into the EPUB, so the corrected file is the one you keep.
-- **Create a new EPUB**: under **New & import → New EPUB file**, write chapters in a small Markdown-like editor, pick a cover and language, tweak the stylesheet before saving, and add a real EPUB to the library.
+- **Create a new EPUB**: under **New & import → New EPUB file**, write chapters in a small Markdown-like editor, pick a cover and language, tweak the stylesheet before saving, and add a real EPUB to the library. Books you make this way get their own **Created** shelf and a **Downloads/MyEbookApp/Created** copy, separate from other imports.
 - **Article → EPUB** (off by default): under **New & import**, **Article import** takes a Wikipedia/Wikivoyage/Wikibooks/Wikisource page or ordinary article/recipe, and **RSS feed** takes a feed; both save offline EPUBs with images, with local declarative site recipes and feed deduplication. No crawling, login or paywall bypass, and no network activity while switched off.
 - **LocalSend** (off by default): send a book to a nearby LocalSend device or receive books straight into your library from LocalSend on a PC or phone, over the same Wi-Fi using the LocalSend v2.2 protocol with certificate-based encryption. No account, no internet, no background listener; active only while its screen is open.
 
@@ -59,8 +59,8 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
 
 - Folder scanning with a background service, **Add File**, or opening a book from any file manager.
 - Search titles, authors, publishers, series and tags; full-text search inside books on demand.
-- Cover grid or detailed list, favourites, read/to-read/finished shelves, custom shelves, and an
-  A–Z rail for large shelves.
+- Cover grid or detailed list, favourites, read/to-read/finished shelves, custom shelves, an
+  automatic **Created** shelf for books written in the app, and an A–Z rail for large shelves.
 - Duplicate cleanup, a removed-books list that stays removed, reading statistics and an activity log.
 - Backup and restore to a `.zip`, optionally including the book files the app owns.
 - A short two-page, skippable first-run welcome: page 1 covers adding books and how restoring a backup works with Add Folder / Add File / Restore shortcuts, page 2 covers the reader basics; an empty-library starter card and one-time reading tip; replay it from Settings.

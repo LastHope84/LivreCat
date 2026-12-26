@@ -3,6 +3,14 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.2.1]
+### Added
+- **Created shelf and folder for new EPUBs.** Books made with New & import → New EPUB file now get a dedicated **Created** shelf above the library shelf sections, shown as soon as one exists, and their Downloads copy goes to **Downloads/MyEbookApp/Created** instead of mixing with other imports. They remain ordinary EPUBs, so they still appear under EPUB, All Books and search, and Created sorts, searches and supports the A–Z rail like other shelves.
+### Changed
+- **Existing created books join Created automatically.** The database upgrade records books stored in the app's `created_epubs` folder and backups made before this build are recognised on restore. Include book files now also saves created EPUBs, and created books offer Delete file from device.
+### Tests
+- New JVM and Python checks cover the Created shelf, the Downloads/MyEbookApp/Created path, the 15→16 migration, backup/restore handling and guide wording; the Python suite passes.
+
 ## [2.2.0]
 ### Added
 - **LocalSend support (off by default).** Turn it on in Settings → Additional features → Enable LocalSend; New & import then gains **Receive via LocalSend** and book details gain **Send via LocalSend**. Receive opens a temporary LocalSend v2.2 HTTPS endpoint and announces LivreCat on the local Wi-Fi: open LocalSend on a PC or phone, pick LivreCat, accept the prompt in LivreCat (sender, file names and sizes are shown), and the books are imported through the normal pipeline (TXT/HTML/FB2/DOC/DOCX/RTF/ODT still convert to EPUB; temporary copies are removed). Send discovers LocalSend devices on the same Wi-Fi, sends the selected book over the LocalSend protocol, handles a receiver PIN prompt, and exports in-app edited EPUBs with those edits. The app generates and keeps a local RSA-2048 self-signed identity, uses LocalSend's certificate fingerprint identity with mutual TLS, pins the receiver's certificate, verifies uploads by size and SHA-256, allows one transfer at a time, and never listens, announces or contacts the internet except while a LocalSend screen is open. Works with current LocalSend releases; guest Wi-Fi or client isolation can block discovery. No account, no background service.

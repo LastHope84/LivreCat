@@ -43,7 +43,7 @@ data class RestoreSummary(
  *  - library.json: books, shelves, shelf membership, conversion links and saved quotes
  *  - prefs.json: app settings
  *  - covers/ and covers_export/: app-generated cover images
- *  - books/imports/ and books/converted_epubs/: optional app-owned book files
+ *  - books/imports/, books/converted_epubs/ and books/created_epubs/: optional app-owned book files
  *
  * Restore replaces the library database in one transaction. Source ebook files
  * in the user's folders are never read, written or deleted.
@@ -140,6 +140,10 @@ object BackupRestore {
                     File(context.filesDir, "converted_epubs"), "books/converted_epubs",
                     include = { it.absolutePath in referenced }
                 ) { onProgress("Backing up converted books… $it files") }
+                bookFiles += zip.putDir(
+                    File(context.filesDir, "created_epubs"), "books/created_epubs",
+                    include = { it.absolutePath in referenced }
+                ) { onProgress("Backing up created books… $it files") }
             }
         }
         BackupSummary(books.size, shelves.size, covers, bookFiles)
@@ -311,8 +315,14 @@ object BackupRestore {
             readingStatus = status,
             scanRootUri = optStringOrNull("scanRootUri"),
             scanParentId = optStringOrNull("scanParentId"),
-            sourceFormat = optStringOrNull("sourceFormat")?.uppercase()?.takeIf { it.isNotBlank() }
+            sourceFormat = sourceFormatFor(uri, optStringOrNull("sourceFormat"))
         )
+    }
+
+    private fun sourceFormatFor(uri: String, recorded: String?): String? {
+        recorded?.trim()?.uppercase()?.takeIf { it.isNotBlank() }?.let { return it }
+        // Backups made before the Created shelf did not record it for created books.
+        return if (uri.contains("/created_epubs/")) BookCreator.SOURCE_FORMAT else null
     }
 
     private fun CustomShelf.toJson(): JSONObject = JSONObject().apply {
@@ -591,7 +601,8 @@ object BackupRestore {
             "covers/" to File(context.filesDir, "covers"),
             "covers_export/" to File(context.filesDir, "covers_export"),
             "books/imports/" to File(context.filesDir, "imports"),
-            "books/converted_epubs/" to File(context.filesDir, "converted_epubs")
+            "books/converted_epubs/" to File(context.filesDir, "converted_epubs"),
+            "books/created_epubs/" to File(context.filesDir, "created_epubs")
         )
         for ((prefix, dir) in roots) {
             if (name.startsWith(prefix)) {
