@@ -191,3 +191,31 @@ jobs:
             git commit -q -m "Update update.json for ${TAG}"
             git push origin main
           fi
+
+      - name: Publish experimental.json
+        # Only readers who switch on "Include experimental builds" read this
+        # file. It points at the newest experimental pre-release and never
+        # replaces update.json, which stays the stable channel.
+        if: startsWith(github.ref, 'refs/tags/v') && env.APP_ID == 'io.github.LastHope1984.myebookapp' && contains(github.ref_name, 'experimental')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          MIRROR_VERSION="${TAG#v}"
+          VERSION="${MIRROR_VERSION%-experimental}"
+          CODE=$(grep -oP '^versionCode=\K[0-9]+' version.properties)
+          BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          printf '{\n  "versionName": "%s",\n  "versionCode": %s,\n  "url": "https://github.com/LastHope84/LivreCat/releases/download/%s/LivreCat-%s.apk",\n  "builtAt": "%s",\n  "mirror": "https://rhealyn.clodhost.com/downloads/LivreCat-%s.apk",\n  "experimental": true\n}\n' \
+            "$VERSION" "$CODE" "$TAG" "$TAG" "$BUILT_AT" "$MIRROR_VERSION" > experimental.json
+          cat experimental.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B main origin/main
+          git add experimental.json
+          if git diff --cached --quiet; then
+            echo "experimental.json unchanged; nothing to publish."
+          else
+            git commit -q -m "Update experimental.json for ${TAG}"
+            git push origin main
+          fi

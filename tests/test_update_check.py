@@ -17,6 +17,8 @@ class UpdateCheckTest(unittest.TestCase):
         # APK is still mirrored there; only the version check moved.
         self.assertIn(
             'https://raw.githubusercontent.com/LastHope84/LivreCat/main/update.json', CHECKER)
+        self.assertIn(
+            'https://raw.githubusercontent.com/LastHope84/LivreCat/main/experimental.json', CHECKER)
         self.assertEqual(CHECKER.count('http://'), 0)
         self.assertNotIn('api.github.com', CHECKER)
         self.assertNotIn('rhealyn.clodhost.com', CHECKER)
@@ -43,6 +45,34 @@ class UpdateCheckTest(unittest.TestCase):
         self.assertIn('isUpdateCheckEnabled', PREFS)
         self.assertIn('isUpdateCheckEnabled', MAIN)
         self.assertIn('24L * 60L * 60L * 1000L', MAIN)
+
+    def test_experimental_updates_are_opt_in(self):
+        self.assertIn('Text("Include experimental builds"', SETTINGS)
+        self.assertIn('ThemePrefs.saveExperimentalUpdatesEnabled(context, enabled)', SETTINGS)
+        self.assertIn('isExperimentalUpdatesEnabled', PREFS)
+        self.assertIn('isExperimentalUpdatesEnabled', MAIN)
+        self.assertIn('UpdateChecker.check(context, includeExperimental = includeExperimental)', SETTINGS)
+        self.assertIn('UpdateChecker.check(ctx, includeExperimental = ThemePrefs.isExperimentalUpdatesEnabled(ctx))', MAIN)
+        self.assertIn('KEY_UPDATE_EXPERIMENTAL', PREFS)
+        self.assertIn('getBoolean(KEY_UPDATE_EXPERIMENTAL, false)', PREFS)
+
+    def test_experimental_json_names_the_latest_experimental_release(self):
+        import json, re
+        data = json.loads((ROOT / 'experimental.json').read_text())
+        self.assertTrue(data.get('experimental'))
+        self.assertRegex(data['url'], r'^https://github\.com/.*/releases/download/')
+        self.assertIn(
+            f"/v{data['versionName']}-experimental/LivreCat-v{data['versionName']}-experimental.apk",
+            data['url'])
+        running = re.search(r'^versionCode=(\d+)$', (ROOT / 'version.properties').read_text(), re.M).group(1)
+        self.assertLessEqual(data['versionCode'], int(running))
+
+    def test_experimental_tags_publish_experimental_json(self):
+        workflow = (ROOT / '.github/workflows/build.yml').read_text()
+        self.assertIn('Publish experimental.json', workflow)
+        self.assertIn("contains(github.ref_name, 'experimental')", workflow)
+        self.assertIn('> experimental.json', workflow)
+        self.assertIn('"experimental": true', workflow)
 
     def test_download_page_is_offered_and_named(self):
         # The button names where the file comes from: an unexplained APK link is

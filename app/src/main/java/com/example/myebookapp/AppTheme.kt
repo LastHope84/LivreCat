@@ -89,6 +89,7 @@ object ThemePrefs {
     private const val KEY_CONVERT_OUT_URI = "converted_output_tree_uri"
     private const val KEY_COMIC_RTL = "comic_right_to_left"
     private const val KEY_UPDATE_CHECK = "update_check_enabled"
+    private const val KEY_UPDATE_EXPERIMENTAL = "update_experimental_enabled"
     private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
     private const val KEY_PDF_METADATA = "pdf_metadata_enabled"
     private const val KEY_PDF_TWO_PAGE = "pdf_two_page"
@@ -273,6 +274,16 @@ object ThemePrefs {
     fun saveUpdateCheckEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_UPDATE_CHECK, enabled).apply()
+    }
+
+    /** Off by default: only a reader who asks for test builds sees pre-releases. */
+    fun isExperimentalUpdatesEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_UPDATE_EXPERIMENTAL, false)
+
+    fun saveExperimentalUpdatesEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_UPDATE_EXPERIMENTAL, enabled).apply()
     }
 
     fun lastUpdateCheck(context: Context): Long =

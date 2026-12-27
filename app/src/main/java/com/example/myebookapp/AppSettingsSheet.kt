@@ -684,10 +684,11 @@ fun AppSettingsBottomSheet(
                             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                             SectionLabel("Updates")
                             var updateCheck by remember { mutableStateOf(ThemePrefs.isUpdateCheckEnabled(context)) }
+                            var experimentalUpdates by remember { mutableStateOf(ThemePrefs.isExperimentalUpdatesEnabled(context)) }
                             val updateState by UpdateChecker.state.collectAsState()
-                            fun checkNow() {
+                            fun checkNow(includeExperimental: Boolean = experimentalUpdates) {
                                 scope.launch {
-                                    UpdateChecker.check(context)
+                                    UpdateChecker.check(context, includeExperimental = includeExperimental)
                                     ThemePrefs.saveLastUpdateCheck(context, System.currentTimeMillis())
                                 }
                             }
@@ -710,6 +711,25 @@ fun AppSettingsBottomSheet(
                                 )
                             }
                             if (updateCheck) {
+                                Spacer(Modifier.height(8.dp))
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Include experimental builds", style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            "Also offer pre-release test builds from GitHub. These may be unstable; turn off to stay on stable releases.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = experimentalUpdates,
+                                        onCheckedChange = { enabled ->
+                                            experimentalUpdates = enabled
+                                            ThemePrefs.saveExperimentalUpdatesEnabled(context, enabled)
+                                            checkNow(enabled)
+                                        }
+                                    )
+                                }
                                 Spacer(Modifier.height(4.dp))
                                 val current = updateState.current.ifBlank { UpdateChecker.currentVersion(context) }
                                 when {
@@ -721,8 +741,12 @@ fun AppSettingsBottomSheet(
                                     )
                                     updateState.latest != null -> {
                                         Text(
-                                            if (updateState.newer) "Version ${updateState.latest} is available."
-                                            else "You have the newest version ($current).",
+                                            when {
+                                                updateState.newer && updateState.experimental ->
+                                                    "Experimental version ${updateState.latest} is available."
+                                                updateState.newer -> "Version ${updateState.latest} is available."
+                                                else -> "You have the newest version ($current)."
+                                            },
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                         val download = updateState.url

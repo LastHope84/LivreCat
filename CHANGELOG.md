@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.6]
+### Added
+- **Opt-in experimental updates.** In Settings → Updates, a new **Include experimental builds** switch (off by default) lets the update check also offer the newest experimental pre-release from GitHub, alongside the stable release. When on, it compares both channels and offers whichever is newer; when off, only stable releases are offered. The download button still names GitHub as the source.
+### Tests
+- JVM tests cover experimental version ordering, choosing between stable and experimental releases, and version-code tie-breaking; Python guardrails cover the opt-in preference, settings switch, experimental metadata file and workflow publishing; the 480-test Python suite passes.
+
 ## [2.3.5]
 ### Added
 - **Palm protection while annotating with a stylus.** On a tablet with an S Pen or other stylus, resting fingers and your palm are now ignored while the pen is pressed, hovering, or has only just lifted, so a hand resting on the page cannot leave stray marks, move text boxes, erase annotations or pinch-zoom the page. A palm left on the screen also no longer blocks the next pen stroke: a custom pointer loop tracks the stylus through palm contacts, and Android touch cancellations discard an in-progress stroke instead of committing it. Finger drawing, text, erasing and pinch zoom still work normally once the stylus leaves the page.

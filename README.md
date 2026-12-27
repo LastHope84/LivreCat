@@ -172,7 +172,9 @@ when preparing a release; `-PversionCode=` and `-PversionName=` override them fo
    still work.
 2. **GitHub** — `main`, a `vX.Y.Z` tag on the commit that marks the release stable, and the release
    assets built by CI. A tag containing `experimental` publishes a pre-release and never touches the
-   stable download.
+   stable download. Experimental tags also publish `experimental.json` in the repository root; the
+   app reads it only when the reader turns on **Include experimental builds** in Settings → Updates,
+   and it never changes `update.json`.
 3. **This repository** — a `CHANGELOG.md` entry and the "Stable release" line above.
 
 To mark a build stable:

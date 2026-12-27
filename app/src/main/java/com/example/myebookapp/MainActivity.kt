@@ -443,7 +443,7 @@ LaunchedEffect(Unit) {
     val now = System.currentTimeMillis()
     if (now - ThemePrefs.lastUpdateCheck(ctx) < 24L * 60L * 60L * 1000L) return@LaunchedEffect
     delay(2500)
-    UpdateChecker.check(ctx)
+    UpdateChecker.check(ctx, includeExperimental = ThemePrefs.isExperimentalUpdatesEnabled(ctx))
     ThemePrefs.saveLastUpdateCheck(ctx, System.currentTimeMillis())
 }
 LaunchedEffect(Unit) {
