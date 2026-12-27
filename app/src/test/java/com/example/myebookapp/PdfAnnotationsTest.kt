@@ -3,6 +3,7 @@ package com.example.myebookapp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -80,5 +81,30 @@ class PdfAnnotationsTest {
         )
         assertTrue(PdfAnnotationGeometry.hitTest(text, PdfPoint(0.14f, 0.115f), 600f, 800f))
         assertFalse(PdfAnnotationGeometry.hitTest(text, PdfPoint(0.7f, 0.7f), 600f, 800f))
+    }
+
+    @Test fun movingTextBoxChangesOnlyPositionAndStaysOnThePage() {
+        val text = PdfAnnotation(
+            id = 3, bookId = 1, pageIndex = 0, kind = PdfAnnotationKind.TEXT,
+            color = 0x212121, opacity = 1f, width = 0.03f,
+            payload = PdfAnnotationPayload.TextBox(0.1f, 0.2f, "Note", 1),
+            createdAt = 1
+        )
+        val moved = PdfAnnotationGeometry.moveTextBox(text, 0.45f, 0.6f)
+        assertNotNull(moved)
+        val box = moved!!.payload as PdfAnnotationPayload.TextBox
+        assertEquals(0.45f, box.x, 0.0001f)
+        assertEquals(0.6f, box.y, 0.0001f)
+        assertEquals("Note", box.text)
+        assertEquals(1, box.rotation)
+        assertEquals(3L, moved.id)
+
+        val clamped = PdfAnnotationGeometry.moveTextBox(text, 2f, -1f)!!
+        val cbox = clamped.payload as PdfAnnotationPayload.TextBox
+        assertEquals(1f, cbox.x, 0.0001f)
+        assertEquals(0f, cbox.y, 0.0001f)
+
+        val shape = text.copy(kind = PdfAnnotationKind.RECT, payload = PdfAnnotationPayload.Shape(0f, 0f, 1f, 1f))
+        assertNull(PdfAnnotationGeometry.moveTextBox(shape, 0.2f, 0.2f))
     }
 }

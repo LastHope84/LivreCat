@@ -194,6 +194,18 @@ internal object PdfAnnotationGeometry {
         return PdfPoint(dx * c - dy * s, dx * s + dy * c)
     }
 
+    /** Returns a copy of a text annotation moved to [x], [y] on its page, clamped to the page. */
+    fun moveTextBox(annotation: PdfAnnotation, x: Float, y: Float): PdfAnnotation? {
+        if (annotation.kind != PdfAnnotationKind.TEXT) return null
+        val box = annotation.payload as? PdfAnnotationPayload.TextBox ?: return null
+        return annotation.copy(
+            payload = box.copy(
+                x = x.coerceIn(0f, 1f),
+                y = y.coerceIn(0f, 1f)
+            )
+        )
+    }
+
     fun textBounds(annotation: PdfAnnotation, baseWidth: Float, baseHeight: Float): PdfTextBounds {
         val box = annotation.payload as? PdfAnnotationPayload.TextBox ?: return PdfTextBounds(0f, 0f, 0f)
         val unit = min(baseWidth, baseHeight).coerceAtLeast(1f)

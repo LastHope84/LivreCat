@@ -68,6 +68,7 @@ class PdfAnnotationSchemaTest(unittest.TestCase):
             'fun decode(entity: PdfAnnotationEntity): PdfAnnotation?',
             'fun toDisplay(p: PdfPoint, quarterTurns: Int)',
             'fun toBase(p: PdfPoint, quarterTurns: Int)',
+            'fun moveTextBox(annotation: PdfAnnotation, x: Float, y: Float): PdfAnnotation?',
             'fun hitTest(',
             'data class TextBox(', 'data class Shape(', 'data class Strokes(',
         ):
@@ -76,6 +77,7 @@ class PdfAnnotationSchemaTest(unittest.TestCase):
             'codecRoundTripsStrokesShapesAndText',
             'baseAndDisplayCoordinatesAreInverseForAllQuarterTurns',
             'hitTestingFindsStrokesShapesAndTextBoxes',
+            'movingTextBoxChangesOnlyPositionAndStaysOnThePage',
         ):
             self.assertIn(name, JVM)
 
@@ -87,14 +89,18 @@ class PdfAnnotationWiringTest(unittest.TestCase):
             'annotationTool', 'PdfAnnotationTool',
             'PdfAnnotationBar(', 'PdfAnnotationTextDialog(',
             'undoPdfAnnotation()', 'addPdfAnnotation(', 'deletePdfAnnotation(',
-            'editPdfText(', 'beginAnnotationText(', 'editAnnotationText(',
+            'editPdfText(', 'movePdfText(', 'beginAnnotationText(', 'editAnnotationText(',
             'BackHandler(enabled = annotationTool != null)',
             'userScrollEnabled = !zoomed && annotationTool == null',
-            'if (annotating) return@pointerInput',
+            'val pinching = pressed > 1',
+            'val oneFingerPan = !annotating && scale > 1f',
+            'contentPoint(position)',
+            'PdfTextMove(',
             'onAddAnnotation = { addPdfAnnotation(it) }',
             'onDeleteAnnotation = { deletePdfAnnotation(it) }',
             'onRequestText = { point -> beginAnnotationText(index, point) }',
             'onEditText = { editAnnotationText(it) }',
+            'onMoveText = { annotation, point -> movePdfText(annotation, point.x, point.y) }',
             'drawPdfStrokes(', 'drawPdfShape(', 'drawPdfText(',
             'PdfAnnotationGeometry.hitTest(',
             'annotationTint(annotation.color, 1f)',
@@ -112,6 +118,8 @@ class PdfAnnotationWiringTest(unittest.TestCase):
                       'onUndo', 'onPrev', 'onNext', '"Done"', '"Undo"'):
             self.assertIn(label, body)
         self.assertIn('Tap the page to place text', body)
+        self.assertIn('drag it to move', body)
+        self.assertIn('Pinch to zoom', body)
         self.assertIn('Tap an annotation to remove it', body)
 
     def test_share_exports_annotated_pdf_copy_and_keeps_original(self):
@@ -159,6 +167,8 @@ class PdfAnnotationWiringTest(unittest.TestCase):
             self.assertIn('Pen draws freehand', text)
             self.assertIn('Marker draws a broad translucent highlight', text)
             self.assertIn('Text places a text box', text)
+            self.assertIn('Pinch with two fingers to zoom while annotating', text)
+            self.assertIn('dragging a text box moves it', text)
             self.assertIn('Box, Oval and Arrow', text)
             self.assertIn('Eraser removes', text)
             self.assertIn('travel in backups', text)

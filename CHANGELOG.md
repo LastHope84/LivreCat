@@ -3,6 +3,14 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.4]
+### Added
+- **Move text boxes in PDF annotations.** With the Text tool, drag an existing text box to reposition it anywhere on the page; a live preview follows your finger and Undo reverses the move. Tapping text still opens the edit dialog.
+### Fixed
+- **Zoom while annotating PDFs.** Pinch with two fingers to zoom in and out (and drag with two fingers to pan) without leaving annotation mode, so small details can be marked precisely. Touches are mapped through the zoom, keeping pen strokes, shapes, erasers and text boxes exactly where you draw them.
+### Tests
+- New JVM test covers moving text boxes, preserving text/rotation/id and clamping to the page; Python guardrails check the zoom gesture, text-drag wiring, toolbar hint and guide wording; the 480-test Python suite passes.
+
 ## [2.3.3]
 ### Fixed
 - **LocalSend discovery on real Wi-Fi networks.** LivreCat now opens one multicast socket per network interface and pins each to that interface, like the official LocalSend app, so announcements actually leave through Wi-Fi instead of whichever route the system picks. If nothing answers within 1.5 seconds — including networks or firewalls that drop multicast — it also probes the local subnet with short register requests, which both finds the other LocalSend device and announces LivreCat to it; **Scan again** repeats both. This applies to sending and receiving.

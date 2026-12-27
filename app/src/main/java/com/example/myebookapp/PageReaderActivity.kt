@@ -503,6 +503,11 @@ private data class PendingPdfText(
     val existing: PdfAnnotation?
 )
 
+private data class PdfTextMove(
+    val annotation: PdfAnnotation,
+    val position: PdfPoint
+)
+
 private fun annotationTint(color: Int, opacity: Float): Color =
     Color((0xFF shl 24) or (color and 0xFFFFFF)).copy(alpha = opacity.coerceIn(0f, 1f))
 
@@ -867,7 +872,6 @@ private fun PageReaderScreen(
             annotationTool = PdfAnnotationTool.PEN
             chromeVisible = true
             chromeTick++
-            zoomed = false
         }
     }
 
@@ -896,6 +900,19 @@ private fun PageReaderScreen(
         val box = annotation.payload as? PdfAnnotationPayload.TextBox ?: return
         val before = annotation.toEntity()
         val after = annotation.copy(payload = box.copy(text = cleaned)).toEntity()
+        scope.launch {
+            withContext(Dispatchers.IO) { marksDao.insertPdfAnnotation(after) }
+            undoStack = (undoStack + PdfAnnotationUndo.Edited(before, after)).takeLast(50)
+        }
+    }
+
+    fun movePdfText(annotation: PdfAnnotation, x: Float, y: Float) {
+        val moved = PdfAnnotationGeometry.moveTextBox(annotation, x, y) ?: return
+        val box = moved.payload as? PdfAnnotationPayload.TextBox ?: return
+        val original = annotation.payload as? PdfAnnotationPayload.TextBox ?: return
+        if (abs(box.x - original.x) < 0.0001f && abs(box.y - original.y) < 0.0001f) return
+        val before = annotation.toEntity()
+        val after = moved.toEntity()
         scope.launch {
             withContext(Dispatchers.IO) { marksDao.insertPdfAnnotation(after) }
             undoStack = (undoStack + PdfAnnotationUndo.Edited(before, after)).takeLast(50)
@@ -1070,6 +1087,7 @@ private fun PageReaderScreen(
                         onDeleteAnnotation = { deletePdfAnnotation(it) },
                         onRequestText = { point -> beginAnnotationText(index, point) },
                         onEditText = { editAnnotationText(it) },
+                        onMoveText = { annotation, point -> movePdfText(annotation, point.x, point.y) },
                         bookmarked = bookmarkedPages.contains(index),
                         // Always there to tap: a bookmark you can only make
                         // by showing the controls first is not much of a shortcut.
@@ -1524,9 +1542,10 @@ private fun PdfAnnotationBar(
             }
             Text(
                 when (tool) {
-                    PdfAnnotationTool.TEXT -> "Tap the page to place text; tap existing text to edit it."
-                    PdfAnnotationTool.ERASER -> "Tap an annotation to remove it."
-                    else -> "Drag on the page to draw."
+                    PdfAnnotationTool.TEXT ->
+                        "Tap the page to place text; tap text to edit it or drag it to move. Pinch to zoom."
+                    PdfAnnotationTool.ERASER -> "Tap an annotation to remove it. Pinch to zoom."
+                    else -> "Drag on the page to draw. Pinch with two fingers to zoom."
                 },
                 color = Color.White.copy(alpha = 0.65f),
                 style = MaterialTheme.typography.labelSmall,
@@ -2010,6 +2029,7 @@ private fun DocumentPage(
     onDeleteAnnotation: (PdfAnnotation) -> Unit = {},
     onRequestText: (PdfPoint) -> Unit = {},
     onEditText: (PdfAnnotation) -> Unit = {},
+    onMoveText: (PdfAnnotation, PdfPoint) -> Unit = { _, _ -> },
     onSelection: (PdfSelection?) -> Unit,
     onZoomChanged: (Boolean) -> Unit,
     onTap: (Float) -> Unit,
@@ -2028,6 +2048,7 @@ private fun DocumentPage(
     var size by remember { mutableStateOf(IntSize.Zero) }
     var liveStroke by remember(index) { mutableStateOf<List<PdfPoint>>(emptyList()) }
     var liveShape by remember(index) { mutableStateOf<Pair<PdfPoint, PdfPoint>?>(null) }
+    var movingText by remember(index) { mutableStateOf<PdfTextMove?>(null) }
     val readyBitmap = (state as? PageState.Ready)?.bitmap
     val pageWidth = shownText?.pageWidth?.takeIf { it > 0f } ?: readyBitmap?.width?.toFloat() ?: 0f
     val pageHeight = shownText?.pageHeight?.takeIf { it > 0f } ?: readyBitmap?.height?.toFloat() ?: 0f
@@ -2068,10 +2089,25 @@ private fun DocumentPage(
         )
     }
 
+    /**
+     * Maps a touch on the outer (unscaled) page slot back into the page's own
+     * display box. Zoom and pan are applied to the whole page layer, so every
+     * annotation gesture has to undo them before using the coordinates.
+     */
+    fun contentPoint(position: Offset): Offset {
+        if (scale <= 1f) return position
+        val center = Offset(size.width / 2f, size.height / 2f)
+        return Offset(
+            (position.x - center.x - pan.x) / scale + center.x,
+            (position.y - center.y - pan.y) / scale + center.y
+        )
+    }
+
     fun annotationBasePoint(position: Offset): PdfPoint? {
         if (frameFit <= 0f || pageWidth <= 0f || pageHeight <= 0f) return null
-        val nx = (position.x - frameDx) / (pageWidth * frameFit)
-        val ny = (position.y - frameDy) / (pageHeight * frameFit)
+        val content = contentPoint(position)
+        val nx = (content.x - frameDx) / (pageWidth * frameFit)
+        val ny = (content.y - frameDy) / (pageHeight * frameFit)
         if (nx !in 0f..1f || ny !in 0f..1f) return null
         return PdfAnnotationGeometry.toBase(PdfPoint(nx, ny), quarterTurns)
     }
@@ -2082,15 +2118,7 @@ private fun DocumentPage(
         val fit = min(size.width / text.pageWidth, size.height / text.pageHeight)
         val dx = (size.width - text.pageWidth * fit) / 2f
         val dy = (size.height - text.pageHeight * fit) / 2f
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val content = if (scale <= 1f) {
-            position
-        } else {
-            Offset(
-                (position.x - center.x - pan.x) / scale + center.x,
-                (position.y - center.y - pan.y) / scale + center.y
-            )
-        }
+        val content = contentPoint(position)
         return Offset((content.x - dx) / fit, (content.y - dy) / fit)
     }
 
@@ -2173,13 +2201,10 @@ private fun DocumentPage(
         if (!active) reset()
     }
 
-    LaunchedEffect(annotating) {
-        if (annotating) reset()
-    }
-
     LaunchedEffect(annotationTool) {
         liveStroke = emptyList()
         liveShape = null
+        movingText = null
     }
 
     Box(
@@ -2291,7 +2316,6 @@ private fun DocumentPage(
                 )
             }
             .pointerInput(index, annotating) {
-                if (annotating) return@pointerInput
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var event: PointerEvent
@@ -2302,8 +2326,12 @@ private fun DocumentPage(
                         // One finger pans only when there is nothing to select with
                         // it, and only once it has actually moved — otherwise a
                         // long press on a zoomed page would never begin a selection.
+                        // While annotating, one finger belongs to the tool, so only
+                        // a two-finger pinch moves the page.
                         val dragging = event.changes.any { it.position != it.previousPosition }
-                        if (pressed > 1 || (scale > 1f && selectionState == null && dragging)) {
+                        val pinching = pressed > 1
+                        val oneFingerPan = !annotating && scale > 1f && selectionState == null && dragging
+                        if (pinching || oneFingerPan) {
                             // A pinch of a few percent is a touch, not a zoom.
                             // Keeping it would report the page as zoomed, and a
                             // zoomed page turns neither by tap nor by swipe —
@@ -2327,19 +2355,79 @@ private fun DocumentPage(
                         size, pageWidth, pageHeight, frameFit, frameDx, frameDy
                     ) {
                         val tool = annotationTool ?: return@pointerInput
-                        if (tool == PdfAnnotationTool.TEXT || tool == PdfAnnotationTool.ERASER) {
+                        if (tool == PdfAnnotationTool.ERASER) {
                             detectTapGestures { position ->
                                 val base = annotationBasePoint(position) ?: return@detectTapGestures
-                                if (tool == PdfAnnotationTool.ERASER) {
-                                    annotations.lastOrNull {
-                                        PdfAnnotationGeometry.hitTest(it, base, basePageWidth, basePageHeight)
-                                    }?.let { onDeleteAnnotation(it) }
-                                } else {
-                                    val existing = annotations.lastOrNull {
-                                        it.kind == PdfAnnotationKind.TEXT &&
-                                            PdfAnnotationGeometry.hitTest(it, base, basePageWidth, basePageHeight)
+                                annotations.lastOrNull {
+                                    PdfAnnotationGeometry.hitTest(it, base, basePageWidth, basePageHeight)
+                                }?.let { onDeleteAnnotation(it) }
+                            }
+                        } else if (tool == PdfAnnotationTool.TEXT) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val startBase = annotationBasePoint(down.position) ?: return@awaitEachGesture
+                                val existing = annotations.lastOrNull {
+                                    it.kind == PdfAnnotationKind.TEXT &&
+                                        PdfAnnotationGeometry.hitTest(it, startBase, basePageWidth, basePageHeight)
+                                }
+                                if (existing == null) {
+                                    var cancelled = false
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        if (event.changes.count { it.pressed } > 1) {
+                                            cancelled = true
+                                            break
+                                        }
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (!change.pressed) break
+                                        val dx = change.position.x - down.position.x
+                                        val dy = change.position.y - down.position.y
+                                        if (hypot(dx, dy) > viewConfiguration.touchSlop) {
+                                            cancelled = true
+                                            break
+                                        }
                                     }
-                                    if (existing != null) onEditText(existing) else onRequestText(base)
+                                    if (!cancelled) onRequestText(startBase)
+                                    return@awaitEachGesture
+                                }
+                                val box = existing.payload as? PdfAnnotationPayload.TextBox ?: return@awaitEachGesture
+                                // Keep the finger where it grabbed the text, so the
+                                // box moves with the touch instead of jumping to it.
+                                val grabX = startBase.x - box.x
+                                val grabY = startBase.y - box.y
+                                var moved = false
+                                var target = PdfPoint(box.x, box.y)
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    if (event.changes.count { it.pressed } > 1) {
+                                        movingText = null
+                                        return@awaitEachGesture
+                                    }
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) break
+                                    if (!moved) {
+                                        val dx = change.position.x - down.position.x
+                                        val dy = change.position.y - down.position.y
+                                        if (hypot(dx, dy) <= viewConfiguration.touchSlop) continue
+                                        moved = true
+                                    }
+                                    val base = annotationBasePoint(change.position)
+                                    if (base != null) {
+                                        target = PdfPoint(
+                                            (base.x - grabX).coerceIn(0f, 1f),
+                                            (base.y - grabY).coerceIn(0f, 1f)
+                                        )
+                                        movingText = PdfTextMove(existing, target)
+                                    }
+                                    change.consume()
+                                }
+                                movingText = null
+                                if (moved) {
+                                    if (abs(target.x - box.x) > 0.0001f || abs(target.y - box.y) > 0.0001f) {
+                                        onMoveText(existing, target)
+                                    }
+                                } else {
+                                    onEditText(existing)
                                 }
                             }
                         } else {
@@ -2550,7 +2638,16 @@ private fun DocumentPage(
                     val mapPoint: (PdfPoint) -> Offset = { point -> displayPoint(point) }
                     annotations.forEach { annotation ->
                         val tint = annotationTint(annotation.color, 1f)
-                        when (val payload = annotation.payload) {
+                        val preview = movingText?.takeIf { it.annotation.id == annotation.id }
+                        val payload = if (preview != null) {
+                            (annotation.payload as? PdfAnnotationPayload.TextBox)?.copy(
+                                x = preview.position.x,
+                                y = preview.position.y
+                            ) ?: annotation.payload
+                        } else {
+                            annotation.payload
+                        }
+                        when (payload) {
                             is PdfAnnotationPayload.Strokes -> drawPdfStrokes(
                                 payload.paths, tint, annotation.opacity,
                                 annotation.width * unitPx, mapPoint
