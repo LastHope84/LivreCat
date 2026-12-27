@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.5]
+### Added
+- **Palm protection while annotating with a stylus.** On a tablet with an S Pen or other stylus, resting fingers and your palm are now ignored while the pen is pressed, hovering, or has only just lifted, so a hand resting on the page cannot leave stray marks, move text boxes, erase annotations or pinch-zoom the page. A palm left on the screen also no longer blocks the next pen stroke: a custom pointer loop tracks the stylus through palm contacts, and Android touch cancellations discard an in-progress stroke instead of committing it. Finger drawing, text, erasing and pinch zoom still work normally once the stylus leaves the page.
+### Tests
+- Python guardrails cover stylus pointer types, hover/pressed tracking, palm-blocked zoom, cancellation handling and the updated toolbar/guide wording; the 480-test Python suite passes.
+
 ## [2.3.4]
 ### Added
 - **Move text boxes in PDF annotations.** With the Text tool, drag an existing text box to reposition it anywhere on the page; a live preview follows your finger and Undo reverses the move. Tapping text still opens the edit dialog.

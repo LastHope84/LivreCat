@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -104,7 +105,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -507,6 +513,41 @@ private data class PdfTextMove(
     val annotation: PdfAnnotation,
     val position: PdfPoint
 )
+
+/** How long fingers stay ignored after the stylus leaves the screen or hover range. */
+private const val STYLUS_GRACE_MS = 350L
+
+/** Safety net in case a stylus hover-exit event is missed by the device. */
+private const val STYLUS_HOVER_TIMEOUT_MS = 5_000L
+
+private fun isStylusPointer(type: PointerType): Boolean =
+    type == PointerType.Stylus || type == PointerType.Eraser
+
+/**
+ * Waits for the next annotation gesture to begin. A stylus always wins; finger
+ * and palm touches are ignored while the stylus is pressed or hovering, but an
+ * ignored palm does not stop a later stylus stroke from starting.
+ */
+private suspend fun AwaitPointerEventScope.awaitAnnotationDown(
+    stylusBlocked: () -> Boolean
+): PointerInputChange {
+    while (true) {
+        val event = awaitPointerEvent()
+        val stylusDown = event.changes.firstOrNull {
+            it.pressed && !it.previousPressed && isStylusPointer(it.type)
+        }
+        if (stylusDown != null) return stylusDown
+        if (stylusBlocked() || event.changes.any { isStylusPointer(it.type) }) continue
+        val touchDown = event.changes.firstOrNull {
+            it.pressed && !it.previousPressed && it.type == PointerType.Touch
+        }
+        if (touchDown != null &&
+            event.changes.count { it.pressed && it.type == PointerType.Touch } == 1
+        ) {
+            return touchDown
+        }
+    }
+}
 
 private fun annotationTint(color: Int, opacity: Float): Color =
     Color((0xFF shl 24) or (color and 0xFFFFFF)).copy(alpha = opacity.coerceIn(0f, 1f))
@@ -1543,9 +1584,12 @@ private fun PdfAnnotationBar(
             Text(
                 when (tool) {
                     PdfAnnotationTool.TEXT ->
-                        "Tap the page to place text; tap text to edit it or drag it to move. Pinch to zoom."
-                    PdfAnnotationTool.ERASER -> "Tap an annotation to remove it. Pinch to zoom."
-                    else -> "Drag on the page to draw. Pinch with two fingers to zoom."
+                        "Tap the page to place text; tap text to edit it or drag it to move. " +
+                            "Pinch to zoom; a stylus ignores your palm."
+                    PdfAnnotationTool.ERASER ->
+                        "Tap an annotation to remove it. Pinch to zoom; a stylus ignores your palm."
+                    else ->
+                        "Drag on the page to draw. Pinch with two fingers to zoom; a stylus ignores your palm."
                 },
                 color = Color.White.copy(alpha = 0.65f),
                 style = MaterialTheme.typography.labelSmall,
@@ -2049,6 +2093,9 @@ private fun DocumentPage(
     var liveStroke by remember(index) { mutableStateOf<List<PdfPoint>>(emptyList()) }
     var liveShape by remember(index) { mutableStateOf<Pair<PdfPoint, PdfPoint>?>(null) }
     var movingText by remember(index) { mutableStateOf<PdfTextMove?>(null) }
+    var stylusPressed by remember(index) { mutableStateOf(false) }
+    var stylusHovering by remember(index) { mutableStateOf(false) }
+    var lastStylusAt by remember(index) { mutableLongStateOf(0L) }
     val readyBitmap = (state as? PageState.Ready)?.bitmap
     val pageWidth = shownText?.pageWidth?.takeIf { it > 0f } ?: readyBitmap?.width?.toFloat() ?: 0f
     val pageHeight = shownText?.pageHeight?.takeIf { it > 0f } ?: readyBitmap?.height?.toFloat() ?: 0f
@@ -2101,6 +2148,24 @@ private fun DocumentPage(
             (position.x - center.x - pan.x) / scale + center.x,
             (position.y - center.y - pan.y) / scale + center.y
         )
+    }
+
+    /**
+     * Software palm rejection: while the stylus is pressed, hovering, or only
+     * just left, finger and palm touches must not draw, tap or pinch.
+     */
+    fun stylusBlocksTouch(): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (stylusPressed) return true
+        if (lastStylusAt > 0L && now - lastStylusAt < STYLUS_GRACE_MS) return true
+        if (stylusHovering) {
+            if (lastStylusAt > 0L && now - lastStylusAt > STYLUS_HOVER_TIMEOUT_MS) {
+                stylusHovering = false
+                return false
+            }
+            return true
+        }
+        return false
     }
 
     fun annotationBasePoint(position: Offset): PdfPoint? {
@@ -2207,10 +2272,42 @@ private fun DocumentPage(
         movingText = null
     }
 
+    LaunchedEffect(annotating) {
+        if (!annotating) {
+            stylusPressed = false
+            stylusHovering = false
+            lastStylusAt = 0L
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .onSizeChanged { size = it }
+            // Watches the stylus in every pass so palm rejection is up to date
+            // before the drawing, text and zoom detectors see the same event.
+            .pointerInput(index, annotating) {
+                if (!annotating) return@pointerInput
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val stylusChanges = event.changes.filter { isStylusPointer(it.type) }
+                        if (stylusChanges.isEmpty()) continue
+                        lastStylusAt = SystemClock.uptimeMillis()
+                        if (stylusChanges.any { it.pressed }) {
+                            stylusPressed = true
+                            stylusHovering = true
+                        } else {
+                            stylusPressed = false
+                            when (event.type) {
+                                PointerEventType.Exit -> stylusHovering = false
+                                PointerEventType.Release -> Unit // lifted; may still hover
+                                else -> stylusHovering = true
+                            }
+                        }
+                    }
+                }
+            }
             // The tap detector is outermost so its long-press sees the down
             // before inner detectors consume it. The zoom detector sits in the
             // middle; the selection drag detector is innermost.
@@ -2331,7 +2428,9 @@ private fun DocumentPage(
                         val dragging = event.changes.any { it.position != it.previousPosition }
                         val pinching = pressed > 1
                         val oneFingerPan = !annotating && scale > 1f && selectionState == null && dragging
-                        if (pinching || oneFingerPan) {
+                        val palmBlocked = annotating &&
+                            (stylusBlocksTouch() || event.changes.any { isStylusPointer(it.type) })
+                        if ((pinching || oneFingerPan) && !palmBlocked) {
                             // A pinch of a few percent is a touch, not a zoom.
                             // Keeping it would report the page as zoomed, and a
                             // zoomed page turns neither by tap nor by swipe —
@@ -2355,31 +2454,42 @@ private fun DocumentPage(
                         size, pageWidth, pageHeight, frameFit, frameDx, frameDy
                     ) {
                         val tool = annotationTool ?: return@pointerInput
-                        if (tool == PdfAnnotationTool.ERASER) {
-                            detectTapGestures { position ->
-                                val base = annotationBasePoint(position) ?: return@detectTapGestures
-                                annotations.lastOrNull {
-                                    PdfAnnotationGeometry.hitTest(it, base, basePageWidth, basePageHeight)
-                                }?.let { onDeleteAnnotation(it) }
-                            }
-                        } else if (tool == PdfAnnotationTool.TEXT) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val startBase = annotationBasePoint(down.position) ?: return@awaitEachGesture
-                                val existing = annotations.lastOrNull {
-                                    it.kind == PdfAnnotationKind.TEXT &&
-                                        PdfAnnotationGeometry.hitTest(it, startBase, basePageWidth, basePageHeight)
-                                }
-                                if (existing == null) {
+                        val pageUnit = min(basePageWidth, basePageHeight).coerceAtLeast(1f)
+                        val isStroke = tool == PdfAnnotationTool.PEN || tool == PdfAnnotationTool.HIGHLIGHTER
+                        // A custom event loop instead of awaitEachGesture: a resting
+                        // palm can stay down through several stylus strokes, and
+                        // awaitEachGesture would wait for that palm to lift before
+                        // starting the next one.
+                        awaitPointerEventScope {
+                            while (true) {
+                                val down = awaitAnnotationDown { stylusBlocksTouch() }
+                                val downIsStylus = isStylusPointer(down.type)
+                                val startBase = annotationBasePoint(down.position) ?: continue
+                                if (tool == PdfAnnotationTool.ERASER) {
                                     var cancelled = false
                                     while (true) {
                                         val event = awaitPointerEvent()
-                                        if (event.changes.count { it.pressed } > 1) {
+                                        val change = event.changes.firstOrNull { it.id == down.id }
+                                        if (change == null) {
                                             cancelled = true
                                             break
                                         }
-                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                        if (!change.pressed) break
+                                        if (!downIsStylus) {
+                                            val pressedTouches = event.changes.count {
+                                                it.pressed && it.type == PointerType.Touch
+                                            }
+                                            if (pressedTouches > 1 ||
+                                                event.changes.any { isStylusPointer(it.type) } ||
+                                                stylusBlocksTouch()
+                                            ) {
+                                                cancelled = true
+                                                break
+                                            }
+                                        }
+                                        if (!change.pressed) {
+                                            if (change.isConsumed) cancelled = true
+                                            break
+                                        }
                                         val dx = change.position.x - down.position.x
                                         val dy = change.position.y - down.position.y
                                         if (hypot(dx, dy) > viewConfiguration.touchSlop) {
@@ -2387,113 +2497,165 @@ private fun DocumentPage(
                                             break
                                         }
                                     }
-                                    if (!cancelled) onRequestText(startBase)
-                                    return@awaitEachGesture
-                                }
-                                val box = existing.payload as? PdfAnnotationPayload.TextBox ?: return@awaitEachGesture
-                                // Keep the finger where it grabbed the text, so the
-                                // box moves with the touch instead of jumping to it.
-                                val grabX = startBase.x - box.x
-                                val grabY = startBase.y - box.y
-                                var moved = false
-                                var target = PdfPoint(box.x, box.y)
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    if (event.changes.count { it.pressed } > 1) {
-                                        movingText = null
-                                        return@awaitEachGesture
+                                    if (!cancelled) {
+                                        annotations.lastOrNull {
+                                            PdfAnnotationGeometry.hitTest(it, startBase, basePageWidth, basePageHeight)
+                                        }?.let { onDeleteAnnotation(it) }
                                     }
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!change.pressed) break
-                                    if (!moved) {
-                                        val dx = change.position.x - down.position.x
-                                        val dy = change.position.y - down.position.y
-                                        if (hypot(dx, dy) <= viewConfiguration.touchSlop) continue
-                                        moved = true
+                                } else if (tool == PdfAnnotationTool.TEXT) {
+                                    val existing = annotations.lastOrNull {
+                                        it.kind == PdfAnnotationKind.TEXT &&
+                                            PdfAnnotationGeometry.hitTest(it, startBase, basePageWidth, basePageHeight)
                                     }
-                                    val base = annotationBasePoint(change.position)
-                                    if (base != null) {
-                                        target = PdfPoint(
-                                            (base.x - grabX).coerceIn(0f, 1f),
-                                            (base.y - grabY).coerceIn(0f, 1f)
-                                        )
-                                        movingText = PdfTextMove(existing, target)
-                                    }
-                                    change.consume()
-                                }
-                                movingText = null
-                                if (moved) {
-                                    if (abs(target.x - box.x) > 0.0001f || abs(target.y - box.y) > 0.0001f) {
-                                        onMoveText(existing, target)
-                                    }
-                                } else {
-                                    onEditText(existing)
-                                }
-                            }
-                        } else {
-                            val pageUnit = min(basePageWidth, basePageHeight).coerceAtLeast(1f)
-                            val isStroke = tool == PdfAnnotationTool.PEN || tool == PdfAnnotationTool.HIGHLIGHTER
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val startBase = annotationBasePoint(down.position)
-                                if (startBase == null) return@awaitEachGesture
-                                liveStroke = if (isStroke) listOf(startBase) else emptyList()
-                                liveShape = if (isStroke) null else startBase to startBase
-                                down.consume()
-                                var cancelled = false
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    if (event.changes.count { it.pressed } > 1) {
-                                        cancelled = true
-                                        break
-                                    }
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!change.pressed) break
-                                    val base = annotationBasePoint(change.position)
-                                    if (base != null) {
-                                        if (isStroke) {
-                                            val last = liveStroke.lastOrNull()
-                                            if (last == null) {
-                                                liveStroke = listOf(base)
-                                            } else {
-                                                val dx = (base.x - last.x) * basePageWidth
-                                                val dy = (base.y - last.y) * basePageHeight
-                                                if (hypot(dx, dy) >= max(1f, pageUnit * 0.0025f)) {
-                                                    liveStroke = liveStroke + base
+                                    if (existing == null) {
+                                        var cancelled = false
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val change = event.changes.firstOrNull { it.id == down.id }
+                                            if (change == null) {
+                                                cancelled = true
+                                                break
+                                            }
+                                            if (!downIsStylus) {
+                                                val pressedTouches = event.changes.count {
+                                                    it.pressed && it.type == PointerType.Touch
+                                                }
+                                                if (pressedTouches > 1 ||
+                                                    event.changes.any { isStylusPointer(it.type) } ||
+                                                    stylusBlocksTouch()
+                                                ) {
+                                                    cancelled = true
+                                                    break
                                                 }
                                             }
-                                        } else {
-                                            val start = liveShape?.first ?: base
-                                            liveShape = start to base
+                                            if (!change.pressed) {
+                                                if (change.isConsumed) cancelled = true
+                                                break
+                                            }
+                                            val dx = change.position.x - down.position.x
+                                            val dy = change.position.y - down.position.y
+                                            if (hypot(dx, dy) > viewConfiguration.touchSlop) {
+                                                cancelled = true
+                                                break
+                                            }
+                                        }
+                                        if (!cancelled) onRequestText(startBase)
+                                    } else {
+                                        val box = existing.payload as? PdfAnnotationPayload.TextBox ?: continue
+                                        // Keep the finger where it grabbed the text, so the
+                                        // box moves with the touch instead of jumping to it.
+                                        val grabX = startBase.x - box.x
+                                        val grabY = startBase.y - box.y
+                                        var moved = false
+                                        var target = PdfPoint(box.x, box.y)
+                                        var cancelled = false
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val change = event.changes.firstOrNull { it.id == down.id }
+                                            if (change == null) {
+                                                cancelled = true
+                                                break
+                                            }
+                                            if (!downIsStylus) {
+                                                val pressedTouches = event.changes.count {
+                                                    it.pressed && it.type == PointerType.Touch
+                                                }
+                                                if (pressedTouches > 1 ||
+                                                    event.changes.any { isStylusPointer(it.type) } ||
+                                                    stylusBlocksTouch()
+                                                ) {
+                                                    cancelled = true
+                                                    break
+                                                }
+                                            }
+                                            if (!change.pressed) {
+                                                if (change.isConsumed) cancelled = true
+                                                break
+                                            }
+                                            if (!moved) {
+                                                val dx = change.position.x - down.position.x
+                                                val dy = change.position.y - down.position.y
+                                                if (hypot(dx, dy) <= viewConfiguration.touchSlop) continue
+                                                moved = true
+                                            }
+                                            val base = annotationBasePoint(change.position)
+                                            if (base != null) {
+                                                target = PdfPoint(
+                                                    (base.x - grabX).coerceIn(0f, 1f),
+                                                    (base.y - grabY).coerceIn(0f, 1f)
+                                                )
+                                                movingText = PdfTextMove(existing, target)
+                                            }
+                                            change.consume()
+                                        }
+                                        movingText = null
+                                        if (!cancelled) {
+                                            if (moved) {
+                                                if (abs(target.x - box.x) > 0.0001f ||
+                                                    abs(target.y - box.y) > 0.0001f
+                                                ) {
+                                                    onMoveText(existing, target)
+                                                }
+                                            } else {
+                                                onEditText(existing)
+                                            }
                                         }
                                     }
-                                    change.consume()
-                                }
-                                if (cancelled) {
-                                    liveStroke = emptyList()
-                                    liveShape = null
-                                } else if (isStroke) {
-                                    val path = liveStroke
-                                    liveStroke = emptyList()
-                                    if (path.isNotEmpty()) {
-                                        onAddAnnotation(
-                                            PdfAnnotationDraft(
-                                                pageIndex = index,
-                                                kind = annotationKindFor(tool),
-                                                color = annotationColor,
-                                                opacity = annotationOpacity,
-                                                width = annotationWidth,
-                                                payload = PdfAnnotationPayload.Strokes(listOf(path))
-                                            )
-                                        )
-                                    }
                                 } else {
-                                    val shape = liveShape
-                                    liveShape = null
-                                    if (shape != null) {
-                                        val dx = (shape.second.x - shape.first.x) * basePageWidth
-                                        val dy = (shape.second.y - shape.first.y) * basePageHeight
-                                        if (hypot(dx, dy) >= max(6f, pageUnit * 0.01f)) {
+                                    liveStroke = if (isStroke) listOf(startBase) else emptyList()
+                                    liveShape = if (isStroke) null else startBase to startBase
+                                    down.consume()
+                                    var cancelled = false
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id }
+                                        if (change == null) {
+                                            cancelled = true
+                                            break
+                                        }
+                                        if (!downIsStylus) {
+                                            val pressedTouches = event.changes.count {
+                                                it.pressed && it.type == PointerType.Touch
+                                            }
+                                            if (pressedTouches > 1 ||
+                                                event.changes.any { isStylusPointer(it.type) } ||
+                                                stylusBlocksTouch()
+                                            ) {
+                                                cancelled = true
+                                                break
+                                            }
+                                        }
+                                        if (!change.pressed) {
+                                            if (change.isConsumed) cancelled = true
+                                            break
+                                        }
+                                        val base = annotationBasePoint(change.position)
+                                        if (base != null) {
+                                            if (isStroke) {
+                                                val last = liveStroke.lastOrNull()
+                                                if (last == null) {
+                                                    liveStroke = listOf(base)
+                                                } else {
+                                                    val dx = (base.x - last.x) * basePageWidth
+                                                    val dy = (base.y - last.y) * basePageHeight
+                                                    if (hypot(dx, dy) >= max(1f, pageUnit * 0.0025f)) {
+                                                        liveStroke = liveStroke + base
+                                                    }
+                                                }
+                                            } else {
+                                                val start = liveShape?.first ?: base
+                                                liveShape = start to base
+                                            }
+                                        }
+                                        change.consume()
+                                    }
+                                    if (cancelled) {
+                                        liveStroke = emptyList()
+                                        liveShape = null
+                                    } else if (isStroke) {
+                                        val path = liveStroke
+                                        liveStroke = emptyList()
+                                        if (path.isNotEmpty()) {
                                             onAddAnnotation(
                                                 PdfAnnotationDraft(
                                                     pageIndex = index,
@@ -2501,12 +2663,31 @@ private fun DocumentPage(
                                                     color = annotationColor,
                                                     opacity = annotationOpacity,
                                                     width = annotationWidth,
-                                                    payload = PdfAnnotationPayload.Shape(
-                                                        shape.first.x, shape.first.y,
-                                                        shape.second.x, shape.second.y
-                                                    )
+                                                    payload = PdfAnnotationPayload.Strokes(listOf(path))
                                                 )
                                             )
+                                        }
+                                    } else {
+                                        val shape = liveShape
+                                        liveShape = null
+                                        if (shape != null) {
+                                            val dx = (shape.second.x - shape.first.x) * basePageWidth
+                                            val dy = (shape.second.y - shape.first.y) * basePageHeight
+                                            if (hypot(dx, dy) >= max(6f, pageUnit * 0.01f)) {
+                                                onAddAnnotation(
+                                                    PdfAnnotationDraft(
+                                                        pageIndex = index,
+                                                        kind = annotationKindFor(tool),
+                                                        color = annotationColor,
+                                                        opacity = annotationOpacity,
+                                                        width = annotationWidth,
+                                                        payload = PdfAnnotationPayload.Shape(
+                                                            shape.first.x, shape.first.y,
+                                                            shape.second.x, shape.second.y
+                                                        )
+                                                    )
+                                                )
+                                            }
                                         }
                                     }
                                 }

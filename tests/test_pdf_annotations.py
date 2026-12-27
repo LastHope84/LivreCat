@@ -94,6 +94,11 @@ class PdfAnnotationWiringTest(unittest.TestCase):
             'userScrollEnabled = !zoomed && annotationTool == null',
             'val pinching = pressed > 1',
             'val oneFingerPan = !annotating && scale > 1f',
+            'val palmBlocked = annotating',
+            'PointerType.Stylus', 'PointerType.Eraser',
+            'isStylusPointer(', 'awaitAnnotationDown(',
+            'stylusBlocksTouch()', 'stylusPressed', 'stylusHovering', 'lastStylusAt',
+            'SystemClock.uptimeMillis()', 'PointerEventPass.Initial', 'change.isConsumed',
             'contentPoint(position)',
             'PdfTextMove(',
             'onAddAnnotation = { addPdfAnnotation(it) }',
@@ -120,6 +125,7 @@ class PdfAnnotationWiringTest(unittest.TestCase):
         self.assertIn('Tap the page to place text', body)
         self.assertIn('drag it to move', body)
         self.assertIn('Pinch to zoom', body)
+        self.assertIn('a stylus ignores your palm', body)
         self.assertIn('Tap an annotation to remove it', body)
 
     def test_share_exports_annotated_pdf_copy_and_keeps_original(self):
@@ -169,6 +175,7 @@ class PdfAnnotationWiringTest(unittest.TestCase):
             self.assertIn('Text places a text box', text)
             self.assertIn('Pinch with two fingers to zoom while annotating', text)
             self.assertIn('dragging a text box moves it', text)
+            self.assertIn('resting fingers and your palm are ignored', text)
             self.assertIn('Box, Oval and Arrow', text)
             self.assertIn('Eraser removes', text)
             self.assertIn('travel in backups', text)
