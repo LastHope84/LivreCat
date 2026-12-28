@@ -176,7 +176,8 @@ class LocalSendTest(unittest.TestCase):
         self.assertIn('Text("Decline")', DIALOGS)
         self.assertEqual(1, DIALOGS.count('Text("Accept")'))
         # The temporary file goes through the normal import pipeline and is removed.
-        self.assertIn('ExternalImport.importBatch(context, Uri.fromFile(file.tempFile))', DIALOGS)
+        self.assertIn('ExternalImport.importBatch(', DIALOGS)
+        self.assertIn('receivedViaLocalSend = true', DIALOGS)
         self.assertIn('file.tempFile.delete()', DIALOGS)
 
     def test_book_file_is_prepared_and_edited_epubs_are_exported(self):

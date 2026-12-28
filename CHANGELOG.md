@@ -3,6 +3,13 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.7]
+### Added
+- **Received via LocalSend shelf.** Books, comics, PDFs and converted documents accepted with Receive via LocalSend now appear on an automatic **Received via LocalSend** shelf above the shelf sections, alongside Created. The shelf fills itself as files arrive, works with search, sorting, the A–Z rail and bulk selection like other shelves, and travels in backups. Files imported any other way stay off it.
+- **Hotspot note in the guide.** The LocalSend guide now says transfers also work over a phone hotspot or other local network both devices can reach.
+### Tests
+- SQLite tests cover the new shelf queries and the 17→18 database migration; source guards cover the LocalSend import flag, backup field, drawer placement, empty state and guide wording; the Python suite passes.
+
 ## [2.3.6]
 ### Added
 - **Opt-in experimental updates.** In Settings → Updates, a new **Include experimental builds** switch (off by default) lets the update check also offer the newest experimental pre-release from GitHub, alongside the stable release. When on, it compares both channels and offers whichever is newer; when off, only stable releases are offered. The download button still names GitHub as the source.

@@ -54,6 +54,7 @@ enum class LibraryTab(val title: String, val sourceFormat: String? = null) {
     TXT("TXT", "TXT"), HTML("HTML", "HTML"), FB2("FB2", "FB2"),
     DOC("DOC", "DOC"), DOCX("DOCX", "DOCX"), RTF("RTF", "RTF"), ODT("ODT", "ODT"),
     CREATED("Created", "CREATED"),
+    LOCALSEND("Received via LocalSend"),
     UNFILED("Not in a custom shelf")
 }
 data class PendingConvertTarget(val uri: Uri, val fileName: String, val existingBookId: Long? = null)
@@ -280,6 +281,9 @@ val pdfCount by remember(showConvertedOriginals) { dao.observeFormatCount(listOf
 val sourceFormatCounts by remember(showConvertedOriginals) {
     dao.observeSourceFormatCounts(showConvertedOriginals)
 }.collectAsState(initial = emptyList<SourceFormatCount>())
+val receivedViaLocalSendCount by remember(showConvertedOriginals) {
+    dao.observeReceivedViaLocalSendCount(showConvertedOriginals)
+}.collectAsState(0)
 val unshelvedCount by remember(showConvertedOriginals) { dao.observeUnshelvedCount(showConvertedOriginals) }.collectAsState(0)
 val recentCount by remember(showConvertedOriginals) { dao.observeRecentCount(showConvertedOriginals) }.collectAsState(0)
 val favoriteCount by remember(showConvertedOriginals) { dao.observeFavoriteCount(showConvertedOriginals) }.collectAsState(0)
@@ -556,6 +560,7 @@ suspend fun idsOnShelf(tab: LibraryTab, custom: Long?, f: String?): List<Long> {
             val formats = listOf("PDF")
             if (f == null) dao.getFormatIds(formats, showConvertedOriginals) else dao.searchFormatIds(f, formats, showConvertedOriginals)
         }
+        tab == LibraryTab.LOCALSEND -> if (f == null) dao.getReceivedViaLocalSendIds(showConvertedOriginals) else dao.searchReceivedViaLocalSendIds(f, showConvertedOriginals)
         tab.sourceFormat != null -> {
             val source = tab.sourceFormat ?: ""
             if (f == null) dao.getSourceFormatIds(source, showConvertedOriginals) else dao.searchSourceFormatIds(f, source, showConvertedOriginals)
@@ -577,6 +582,7 @@ suspend fun initialCountsOnShelf(tab: LibraryTab, custom: Long?, byAuthor: Boole
         tab == LibraryTab.EPUB -> dao.initialCountsFormat(listOf("EPUB"), byAuthor, showConvertedOriginals)
         tab == LibraryTab.COMICS -> dao.initialCountsFormat(listOf("CBZ", "CBR"), byAuthor, showConvertedOriginals)
         tab == LibraryTab.PDFS -> dao.initialCountsFormat(listOf("PDF"), byAuthor, showConvertedOriginals)
+        tab == LibraryTab.LOCALSEND -> dao.initialCountsReceivedViaLocalSend(byAuthor, showConvertedOriginals)
         tab.sourceFormat != null -> dao.initialCountsSourceFormat(tab.sourceFormat ?: "", byAuthor, showConvertedOriginals)
         tab == LibraryTab.UNFILED -> dao.initialCountsUnshelved(byAuthor, showConvertedOriginals)
         tab == LibraryTab.RECENT -> emptyList()
@@ -855,6 +861,7 @@ LibraryTab.CONV -> if (f == null) dao.toConvertPaged(showConvertedOriginals, sor
 LibraryTab.EPUB -> { val formats = listOf("EPUB"); if (f == null) dao.formatPaged(formats, showConvertedOriginals, sortMode, sortReversed) else dao.searchFormatPaged(f, formats, showConvertedOriginals) }
 LibraryTab.COMICS -> { val formats = listOf("CBZ", "CBR"); if (f == null) dao.formatPaged(formats, showConvertedOriginals, sortMode, sortReversed) else dao.searchFormatPaged(f, formats, showConvertedOriginals, sortMode, sortReversed) }
 LibraryTab.PDFS -> { val formats = listOf("PDF"); if (f == null) dao.formatPaged(formats, showConvertedOriginals, sortMode, sortReversed) else dao.searchFormatPaged(f, formats, showConvertedOriginals, sortMode, sortReversed) }
+LibraryTab.LOCALSEND -> if (f == null) dao.receivedViaLocalSendPaged(showConvertedOriginals, sortMode, sortReversed) else dao.searchReceivedViaLocalSendPaged(f, showConvertedOriginals, sortMode, sortReversed)
 LibraryTab.UNFILED -> if (f == null) dao.unshelvedPaged(showConvertedOriginals, sortMode, sortReversed) else dao.searchUnshelvedPaged(f, showConvertedOriginals, sortMode, sortReversed)
 else -> {
     val source = tab.sourceFormat ?: ""
@@ -881,7 +888,8 @@ fun tabCount(t: LibraryTab): Int = when (t) {
     LibraryTab.FAV -> favoriteCount; LibraryTab.READING -> readingCount
     LibraryTab.TBR -> toReadCount; LibraryTab.DONE -> finishedCount
     LibraryTab.CONV -> toConv; LibraryTab.EPUB -> epubCount; LibraryTab.COMICS -> comicsCount
-    LibraryTab.PDFS -> pdfCount; LibraryTab.UNFILED -> unshelvedCount
+    LibraryTab.PDFS -> pdfCount; LibraryTab.LOCALSEND -> receivedViaLocalSendCount
+    LibraryTab.UNFILED -> unshelvedCount
     else -> sourceFormatCounts.firstOrNull { it.sourceFormat == t.sourceFormat }?.bookCount ?: 0
 }
 fun selectTab(t: LibraryTab) {
@@ -966,6 +974,9 @@ listOf(LibraryTab.ALL, LibraryTab.RECENT, LibraryTab.FAV).forEach { t ->
 }
 if (tabCount(LibraryTab.CREATED) > 0) {
     DrawerTabItem(LibraryTab.CREATED, tabCount(LibraryTab.CREATED), selectedCustomId == null && activeSmartId == null && tab == LibraryTab.CREATED) { selectTab(LibraryTab.CREATED) }
+}
+if (tabCount(LibraryTab.LOCALSEND) > 0) {
+    DrawerTabItem(LibraryTab.LOCALSEND, tabCount(LibraryTab.LOCALSEND), selectedCustomId == null && activeSmartId == null && tab == LibraryTab.LOCALSEND) { selectTab(LibraryTab.LOCALSEND) }
 }
 
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
@@ -1227,6 +1238,7 @@ if (showStarter) {
         else if (selectedCustomId != null) "No books on this shelf yet. Open a book in All Books and choose Custom shelves."
         else if (tab == LibraryTab.FAV) "No favorites yet. Open a book to add it to Favorites."
         else if (tab == LibraryTab.CREATED) "Books you make with New EPUB file will appear here."
+        else if (tab == LibraryTab.LOCALSEND) "Books you receive with Receive via LocalSend will appear here."
         else if (tab in listOf(LibraryTab.READING, LibraryTab.TBR, LibraryTab.DONE)) "No books on this shelf yet. Open a book in All Books to choose its shelf."
         else "No books here yet."
     Text(message, modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium)

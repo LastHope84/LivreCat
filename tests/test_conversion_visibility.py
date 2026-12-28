@@ -78,13 +78,15 @@ class VisibilityTests(unittest.TestCase):
                     self.assertEqual(hidden, shown)
                 elif name in ('observeLastOpened', 'getLastOpenedOnce'):
                     self.assertEqual(3, hidden[0][0]); self.assertEqual(3, shown[0][0])
-                elif name in ('observeFormatCount', 'observeUnshelvedCount'):
+                elif name in ('observeFormatCount', 'observeUnshelvedCount', 'observeReceivedViaLocalSendCount'):
                     self.assertEqual((0,), hidden[0]); self.assertEqual((0,), shown[0])
                 elif name in ('formatPaged', 'searchFormatPaged', 'getFormatIds', 'searchFormatIds',
                               'unshelvedPaged', 'searchUnshelvedPaged', 'getUnshelvedIds',
                               'searchUnshelvedIds', 'observeSourceFormatCounts',
                               'sourceFormatPaged', 'searchSourceFormatPaged', 'getSourceFormatIds',
-                              'searchSourceFormatIds'):
+                              'searchSourceFormatIds', 'receivedViaLocalSendPaged',
+                              'searchReceivedViaLocalSendPaged', 'getReceivedViaLocalSendIds',
+                              'searchReceivedViaLocalSendIds'):
                     self.assertEqual([], hidden); self.assertEqual([], shown)
                 elif name in ('seriesCounts', 'publisherCounts', 'authorCounts'):
                     # Grouped rows: the name column comes first, so compare the counts.

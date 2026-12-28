@@ -39,15 +39,23 @@ object ExternalImport {
      * ordinary book, and a convenience copy is saved under
      * Downloads/MyEbookApp/<archive name>/ keeping any nested folders.
      */
-    suspend fun importBatch(context: Context, uri: Uri): ImportBatch = withContext(Dispatchers.IO) {
+    suspend fun importBatch(
+        context: Context,
+        uri: Uri,
+        receivedViaLocalSend: Boolean = false
+    ): ImportBatch = withContext(Dispatchers.IO) {
         val rawName = displayName(context, uri)
         val extension = resolveExtension(context, uri, rawName)
-        if (extension != "zip") return@withContext ImportBatch(listOf(import(context, uri)))
+        if (extension != "zip") {
+            return@withContext ImportBatch(listOf(import(context, uri, receivedViaLocalSend)))
+        }
         val name = effectiveName(rawName.orEmpty(), extension)
         val entryNames = zipEntryNames(context, uri)
         val epubs = BookBundle.epubEntries(entryNames)
-        if (epubs.isEmpty()) return@withContext ImportBatch(listOf(import(context, uri)))
-        importBookBundle(context, uri, name, epubs.toSet())
+        if (epubs.isEmpty()) {
+            return@withContext ImportBatch(listOf(import(context, uri, receivedViaLocalSend)))
+        }
+        importBookBundle(context, uri, name, epubs.toSet(), receivedViaLocalSend)
     }
 
     /**
@@ -190,7 +198,8 @@ object ExternalImport {
         context: Context,
         uri: Uri,
         archiveName: String,
-        epubNames: Set<String>
+        epubNames: Set<String>,
+        receivedViaLocalSend: Boolean = false
     ): ImportBatch {
         val dao = AppDatabase.getInstance(context).bookDao()
         val requestedShelf = BookBundle.shelfName(archiveName)
@@ -294,11 +303,18 @@ object ExternalImport {
                 metadataExtracted = true,
                 series = meta.series,
                 seriesIndex = meta.seriesIndex,
-                tags = meta.tags
+                tags = meta.tags,
+                receivedViaLocalSend = receivedViaLocalSend
             )
             dao.clearRemoved(entry.uriString)
             dao.insertIgnore(entry)
-            books += dao.getByUri(entry.uriString) ?: entry
+            val stored = dao.getByUri(entry.uriString) ?: entry
+            if (receivedViaLocalSend && !stored.receivedViaLocalSend) {
+                dao.markReceivedViaLocalSend(stored.id)
+                books += stored.copy(receivedViaLocalSend = true)
+            } else {
+                books += stored
+            }
             runCatching { ImportCopies.save(context, file, BookBundle.downloadsFolder(archiveFolder, parts)) }
         }
         var shelf = matchedShelf
@@ -311,7 +327,11 @@ object ExternalImport {
         return ImportBatch(books, shelfName)
     }
 
-    suspend fun import(context: Context, uri: Uri): BookEntity = withContext(Dispatchers.IO) {
+    suspend fun import(
+        context: Context,
+        uri: Uri,
+        receivedViaLocalSend: Boolean = false
+    ): BookEntity = withContext(Dispatchers.IO) {
         val rawName = displayName(context, uri)
             ?: throw IllegalStateException("This file has no name. Save it to a folder and add the folder instead.")
         val extension = resolveExtension(context, uri, rawName)
@@ -352,13 +372,19 @@ object ExternalImport {
                 series = meta.series,
                 seriesIndex = meta.seriesIndex,
                 tags = meta.tags,
-                sourceFormat = sourceFormatFor(extension)
+                sourceFormat = sourceFormatFor(extension),
+                receivedViaLocalSend = receivedViaLocalSend
             )
             val dao = AppDatabase.getInstance(context).bookDao()
             dao.clearRemoved(entry.uriString)
             dao.insertIgnore(entry)
-            return@withContext dao.getByUri(entry.uriString)
+            val stored = dao.getByUri(entry.uriString)
                 ?: throw IllegalStateException("Could not add the converted book to the library.")
+            if (receivedViaLocalSend && !stored.receivedViaLocalSend) {
+                dao.markReceivedViaLocalSend(stored.id)
+                return@withContext stored.copy(receivedViaLocalSend = true)
+            }
+            return@withContext stored
         }
 
         val format = SUPPORTED[extension]
@@ -438,14 +464,20 @@ object ExternalImport {
             metadataExtracted = true,
             series = meta.series,
             seriesIndex = meta.seriesIndex,
-            tags = meta.tags
+            tags = meta.tags,
+            receivedViaLocalSend = receivedViaLocalSend
         )
         val dao = AppDatabase.getInstance(context).bookDao()
         // Adding the file again is an explicit request to keep it.
         dao.clearRemoved(entry.uriString)
         dao.insertIgnore(entry)
-        dao.getByUri(entry.uriString)
+        val stored = dao.getByUri(entry.uriString)
             ?: throw IllegalStateException("Could not add the file to the library.")
+        if (receivedViaLocalSend && !stored.receivedViaLocalSend) {
+            dao.markReceivedViaLocalSend(stored.id)
+            return@withContext stored.copy(receivedViaLocalSend = true)
+        }
+        return@withContext stored
     }
 
     /** Plain text shared from another app becomes a small TXT-imported EPUB. */

@@ -285,6 +285,7 @@ object BackupRestore {
         put("scanRootUri", scanRootUri ?: JSONObject.NULL)
         put("scanParentId", scanParentId ?: JSONObject.NULL)
         put("sourceFormat", sourceFormat ?: JSONObject.NULL)
+        put("receivedViaLocalSend", receivedViaLocalSend)
     }
 
     private fun JSONObject.toBook(): BookEntity? {
@@ -322,7 +323,8 @@ object BackupRestore {
             readingStatus = status,
             scanRootUri = optStringOrNull("scanRootUri"),
             scanParentId = optStringOrNull("scanParentId"),
-            sourceFormat = sourceFormatFor(uri, optStringOrNull("sourceFormat"))
+            sourceFormat = sourceFormatFor(uri, optStringOrNull("sourceFormat")),
+            receivedViaLocalSend = optBoolean("receivedViaLocalSend", false)
         )
     }
 

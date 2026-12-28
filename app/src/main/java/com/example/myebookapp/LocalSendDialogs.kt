@@ -95,7 +95,13 @@ internal fun LocalSendReceiveDialog(onDismiss: () -> Unit) {
             status = "Adding ${file.fileName} to your library…"
             val result = withContext(Dispatchers.IO) {
                 try {
-                    Result.success(ExternalImport.importBatch(context, Uri.fromFile(file.tempFile)))
+                    Result.success(
+                        ExternalImport.importBatch(
+                            context,
+                            Uri.fromFile(file.tempFile),
+                            receivedViaLocalSend = true
+                        )
+                    )
                 } catch (e: Exception) {
                     Result.failure(e)
                 }
