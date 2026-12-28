@@ -41,6 +41,9 @@ class SmartShelvesTest(unittest.TestCase):
         self.assertIn('fun add(context: Context, shelf: SmartShelf)', SMART)
         self.assertIn('fun remove(context: Context, id: String)', SMART)
         self.assertIn('internal fun SmartShelfDialog(', SMART_DIALOG)
+        self.assertIn('initial: SmartShelf? = null', SMART_DIALOG)
+        self.assertIn('if (initial != null) "Edit smart shelf" else "New smart shelf"', SMART_DIALOG)
+        self.assertIn('id = initial?.id ?: SmartShelves.newId()', SMART_DIALOG)
         self.assertIn('FilterChip', SMART_DIALOG)
 
     def test_smart_shelf_query_and_drawer(self):
@@ -51,6 +54,12 @@ class SmartShelvesTest(unittest.TestCase):
         self.assertIn('"+ New smart shelf"', MAIN)
         self.assertIn('SmartShelves.add(ctx, shelf)', MAIN)
         self.assertIn('SmartShelves.remove(ctx, shelf.id)', MAIN)
+        self.assertIn('var smartEditing by remember { mutableStateOf<SmartShelf?>(null) }', MAIN)
+        self.assertIn('Text("Edit")', MAIN)
+        self.assertIn('initial = editing', MAIN)
+        self.assertIn('"Smart shelf updated."', MAIN)
+        self.assertIn('val index = current.indexOfFirst { it.id == shelf.id }', SMART)
+        self.assertIn('current.toMutableList().also { it[index] = shelf }', SMART)
         self.assertIn('val railContext = activeSmartId == null', MAIN)
 
 
@@ -60,7 +69,16 @@ class GlobalBookmarksTest(unittest.TestCase):
         self.assertIn('fun observeAllBookmarks(): Flow<List<BookmarkWithBook>>', DAO)
         self.assertIn('fun AllBookmarksSheet(', ALL_MARKS)
         self.assertIn('allBookmarks by dao.observeAllBookmarks()', MAIN)
+        self.assertIn('var bookmarksExpanded by rememberSaveable { mutableStateOf(true) }', MAIN)
+        self.assertIn('DrawerSectionHeader("Bookmarks", bookmarksExpanded)', MAIN)
         self.assertIn('DrawerAction("All bookmarks (${allBookmarks.size})")', MAIN)
+        smart_start = MAIN.index('DrawerSectionHeader("Smart shelves", smartExpanded)')
+        bookmarks_start = MAIN.index('DrawerSectionHeader("Bookmarks", bookmarksExpanded)')
+        new_start = MAIN.index('DrawerSectionHeader("New & import", newExpanded)')
+        self.assertLess(smart_start, bookmarks_start)
+        self.assertLess(bookmarks_start, new_start)
+        self.assertNotIn('All bookmarks (${allBookmarks.size})', MAIN[smart_start:bookmarks_start])
+        self.assertIn('All bookmarks (${allBookmarks.size})', MAIN[bookmarks_start:new_start])
         self.assertIn('AllBookmarksSheet(', MAIN)
         self.assertIn('dao.deleteBookmark(mark.bookmarkId)', MAIN)
         self.assertIn('openInReader(\n                    ctx, book,', MAIN)
@@ -99,7 +117,8 @@ class BatchADocsTest(unittest.TestCase):
         for text in (GUIDE, DOC):
             self.assertIn('Browse by author, series, tags or publishers', text)
             self.assertIn('Smart shelves', text)
-            self.assertIn('All bookmarks', text)
+            self.assertIn('Edit beside it to change its name or filter', text)
+            self.assertIn('The Bookmarks section holds All bookmarks', text)
             self.assertIn('Edit metadata for N books', text)
             self.assertIn('Write metadata into EPUB files', text)
         for item in ('- [x] Bulk metadata', '- [x] Bulk embed metadata', '- [x] Saved filters',

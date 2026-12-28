@@ -98,8 +98,16 @@ internal object SmartShelves {
         context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
     }
 
-    fun add(context: Context, shelf: SmartShelf): List<SmartShelf> =
-        load(context).filter { it.id != shelf.id } + shelf
+    /** Adds a new shelf, or updates an existing one in place without changing its position. */
+    fun add(context: Context, shelf: SmartShelf): List<SmartShelf> {
+        val current = load(context)
+        val index = current.indexOfFirst { it.id == shelf.id }
+        return if (index >= 0) {
+            current.toMutableList().also { it[index] = shelf }
+        } else {
+            current + shelf
+        }
+    }
 
     fun remove(context: Context, id: String): List<SmartShelf> =
         load(context).filter { it.id != id }

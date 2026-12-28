@@ -347,8 +347,10 @@ var showAllBookmarks by remember { mutableStateOf(false) }
 var smartShelves by remember { mutableStateOf(SmartShelves.load(ctx)) }
 var activeSmartId by remember { mutableStateOf<String?>(null) }
 var showSmartDialog by remember { mutableStateOf(false) }
+var smartEditing by remember { mutableStateOf<SmartShelf?>(null) }
 var smartToDelete by remember { mutableStateOf<SmartShelf?>(null) }
 var smartExpanded by rememberSaveable { mutableStateOf(true) }
+var bookmarksExpanded by rememberSaveable { mutableStateOf(true) }
 var showBulkShareConfirm by remember { mutableStateOf(false) }
 var bulkRemoveConfirm by remember { mutableStateOf(false) }
 var removingSelected by remember { mutableStateOf(false) }
@@ -1011,7 +1013,7 @@ if (customExpanded) {
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
 DrawerSectionHeader("Smart shelves", smartExpanded) { smartExpanded = !smartExpanded }
 if (smartExpanded) {
-    DrawerAction("+ New smart shelf") { scp.launch { drw.close() }; showSmartDialog = true }
+    DrawerAction("+ New smart shelf") { scp.launch { drw.close() }; smartEditing = null; showSmartDialog = true }
     smartShelves.forEach { shelf ->
         Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
             NavigationDrawerItem(
@@ -1023,9 +1025,20 @@ if (smartExpanded) {
                 onClick={ cancelSelectAll(); selectedCustomId=null; tab=LibraryTab.ALL; activeSmartId=shelf.id; dbQry=""; selIds=emptySet(); selMode=false; scp.launch{drw.close()} },
                 modifier=Modifier.weight(1f)
             )
-            TextButton(onClick={ smartToDelete=shelf }) { Text("Delete") }
+            TextButton(
+                onClick={ smartEditing=shelf; showSmartDialog=true },
+                contentPadding=PaddingValues(horizontal=6.dp)
+            ) { Text("Edit") }
+            TextButton(
+                onClick={ smartToDelete=shelf },
+                contentPadding=PaddingValues(horizontal=6.dp)
+            ) { Text("Delete") }
         }
     }
+}
+Spacer(Modifier.height(8.dp)); HorizontalDivider()
+DrawerSectionHeader("Bookmarks", bookmarksExpanded) { bookmarksExpanded = !bookmarksExpanded }
+if (bookmarksExpanded) {
     DrawerAction("All bookmarks (${allBookmarks.size})") { scp.launch { drw.close() }; showAllBookmarks = true }
 }
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
@@ -1976,14 +1989,17 @@ showBulkEmbed.let { if (it) {
         dismissButton={ TextButton(enabled=!bulkEmbedWorking, onClick={showBulkEmbed=false}) { Text("Cancel") } })
 } }
 if (showSmartDialog) {
+    val editing = smartEditing
     SmartShelfDialog(
-        onDismiss = { showSmartDialog = false },
+        initial = editing,
+        onDismiss = { showSmartDialog = false; smartEditing = null },
         onSave = { shelf ->
             val updated = SmartShelves.add(ctx, shelf)
             SmartShelves.save(ctx, updated)
             smartShelves = updated
+            smartEditing = null
             showSmartDialog = false
-            Toast.makeText(ctx, "Smart shelf saved.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, if (editing != null) "Smart shelf updated." else "Smart shelf saved.", Toast.LENGTH_SHORT).show()
         }
     )
 }

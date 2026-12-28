@@ -29,21 +29,22 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SmartShelfDialog(
+    initial: SmartShelf? = null,
     onDismiss: () -> Unit,
     onSave: (SmartShelf) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("") }
-    var format by remember { mutableStateOf("") }
-    var series by remember { mutableStateOf("") }
-    var tag by remember { mutableStateOf("") }
-    var query by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    var name by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
+    var status by remember(initial) { mutableStateOf(initial?.status.orEmpty()) }
+    var format by remember(initial) { mutableStateOf(initial?.format.orEmpty()) }
+    var series by remember(initial) { mutableStateOf(initial?.series.orEmpty()) }
+    var tag by remember(initial) { mutableStateOf(initial?.tag.orEmpty()) }
+    var query by remember(initial) { mutableStateOf(initial?.query.orEmpty()) }
+    var error by remember(initial) { mutableStateOf<String?>(null) }
     val colors = MaterialTheme.colorScheme
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New smart shelf") },
+        title = { Text(if (initial != null) "Edit smart shelf" else "New smart shelf") },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 Text(
@@ -106,7 +107,7 @@ internal fun SmartShelfDialog(
                     }
                     onSave(
                         SmartShelf(
-                            id = SmartShelves.newId(),
+                            id = initial?.id ?: SmartShelves.newId(),
                             name = trimmedName,
                             status = status.takeIf { it.isNotBlank() },
                             format = format.takeIf { it.isNotBlank() },

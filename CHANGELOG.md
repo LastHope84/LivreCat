@@ -3,6 +3,14 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.8]
+### Added
+- **Edit smart shelves.** Each smart shelf in the library menu now has Edit beside Delete. Edit opens the same dialog prefilled with the shelf's name and filter, and saving updates the shelf in place without changing its position or selection; matching books refresh straight away. + New smart shelf still creates a fresh one.
+### Changed
+- **Bookmarks in their own menu section.** All bookmarks moved out of Smart shelves into a separate collapsible Bookmarks section in the library menu, so saved filters and bookmarks are no longer mixed together.
+### Tests
+- Source guardrails cover prefilled smart shelf editing, ID/order preservation, edit wiring and the separated Bookmarks section; the Python suite passes.
+
 ## [2.3.7]
 ### Added
 - **Received via LocalSend shelf.** Books, comics, PDFs and converted documents accepted with Receive via LocalSend now appear on an automatic **Received via LocalSend** shelf above the shelf sections, alongside Created. The shelf fills itself as files arrive, works with search, sorting, the A–Z rail and bulk selection like other shelves, and travels in backups. Files imported any other way stay off it.
