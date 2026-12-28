@@ -62,11 +62,13 @@ class ShareShelfWiringTest(unittest.TestCase):
             'var shelfShareIds by remember { mutableStateOf<List<Long>>(emptyList()) }',
             'var shelfShareName by remember { mutableStateOf("") }',
             'val canShareShelf = paged.itemCount > 0 && paged.loadState.refresh !is LoadState.Loading',
-            'Icon(painterResource(R.drawable.ic_share), contentDescription = "Share shelf")',
-            'title = { Text("Share shelf?") }',
-            'Edited books and annotated PDFs are attached as copies with those changes; originals stay untouched.',
+            'Icon(painterResource(R.drawable.ic_share), contentDescription = "Share shelf as ZIP")',
+            'title = { Text("Share shelf as ZIP?") }',
+            'will be packed into one ZIP archive named',
+            'BookBundle.zipName(shelfLabel)',
             'showShelfShareConfirm = true',
-            'FileOpener.prepareShareIntent(ctx, books)',
+            'FileOpener.prepareShelfZipShareIntent(ctx, shelfLabel, books)',
+            'Text(if (preparingShelfShare) "Preparing…" else "Share ZIP")',
         ):
             self.assertIn(token, MAIN)
 
@@ -82,11 +84,28 @@ class ShareShelfWiringTest(unittest.TestCase):
             self.assertIn(token, MAIN)
         self.assertIn('suspend fun getSmartIds(status: String?, format: String?, series: String?, tag: String?, q: String, showConvertedOriginals: Boolean = false): List<Long>', DAO)
 
+    def test_shelf_zip_archive_is_built_from_shareable_copies(self):
+        opener = (SRC / 'FileOpener.kt').read_text()
+        for token in (
+            'suspend fun prepareShelfZipShareIntent(context: Context, shelfName: String, books: List<BookEntity>): Intent',
+            'ZipOutputStream(BufferedOutputStream(zipFile.outputStream()))',
+            'BookBundle.zipName(shelfName)',
+            'BookBundle.zipEntryName(book.fileName, book.title, book.format)',
+            'BookBundle.uniqueZipEntryName(',
+            'private suspend fun prepareZipSource(context: Context, book: BookEntity, dir: File, dao: BookDao): File',
+            'EpubExporter.export(context, book, dest)',
+            'PdfAnnotationExport.export(context, source, annotations, dest)',
+            'type = "application/zip"',
+            'Intent.createChooser(send, "Share $shelfName")',
+        ):
+            self.assertIn(token, opener)
+
     def test_guide_documents_sharing_a_shelf(self):
         for text in (GUIDE, DOC):
             self.assertIn('Share a shelf', text)
             self.assertIn('share icon in the top bar', text)
-            self.assertIn('some receiving apps limit how many files one share can carry', text)
+            self.assertIn('one ZIP archive named after the shelf', text)
+            self.assertIn('unpacks it back into a custom shelf named after the archive', text)
 
 
 if __name__ == '__main__':

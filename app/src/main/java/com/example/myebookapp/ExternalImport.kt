@@ -34,9 +34,9 @@ object ExternalImport {
     )
 
     /**
-     * Imports one chosen file. A ZIP that holds EPUBs becomes a small library
-     * shelf named after the archive: every EPUB is extracted and added as an
-     * ordinary book, and a convenience copy is saved under
+     * Imports one chosen file. A ZIP that holds books becomes a small library
+     * shelf named after the archive: every supported book is extracted and
+     * added as an ordinary entry, and a convenience copy is saved under
      * Downloads/MyEbookApp/<archive name>/ keeping any nested folders.
      */
     suspend fun importBatch(
@@ -51,11 +51,11 @@ object ExternalImport {
         }
         val name = effectiveName(rawName.orEmpty(), extension)
         val entryNames = zipEntryNames(context, uri)
-        val epubs = BookBundle.epubEntries(entryNames)
-        if (epubs.isEmpty()) {
+        val books = BookBundle.bookEntries(entryNames)
+        if (books.isEmpty()) {
             return@withContext ImportBatch(listOf(import(context, uri, receivedViaLocalSend)))
         }
-        importBookBundle(context, uri, name, epubs.toSet(), receivedViaLocalSend)
+        importBookBundle(context, uri, name, books.toSet(), receivedViaLocalSend)
     }
 
     /**
@@ -198,7 +198,7 @@ object ExternalImport {
         context: Context,
         uri: Uri,
         archiveName: String,
-        epubNames: Set<String>,
+        bookNames: Set<String>,
         receivedViaLocalSend: Boolean = false
     ): ImportBatch {
         val dao = AppDatabase.getInstance(context).bookDao()
@@ -232,34 +232,31 @@ object ExternalImport {
                     var entry = zip.nextEntry
                     while (entry != null) {
                         if (!entry.isDirectory) {
-                            val normalized = entry.name.replace('\\', '/').trimStart('/')
-                            if (normalized in epubNames) {
-                                val parts = BookBundle.safeRelativeParts(normalized)
-                                if (parts.isNotEmpty()) {
-                                    val target = File(archiveDir, parts.joinToString(File.separator))
-                                    if (target.canonicalPath.startsWith(canonicalRoot)) {
-                                        target.parentFile?.mkdirs()
-                                        var size = 0L
-                                        try {
-                                            target.outputStream().buffered().use { out ->
-                                                val buffer = ByteArray(32 * 1024)
-                                                while (true) {
-                                                    val read = zip.read(buffer)
-                                                    if (read <= 0) break
-                                                    size += read
-                                                    totalBytes += read
-                                                    BookBundle.extractionError(size, totalBytes, freeBytes)?.let {
-                                                        throw IllegalStateException(it)
-                                                    }
-                                                    out.write(buffer, 0, read)
+                            val parts = BookBundle.safeRelativeParts(entry.name)
+                            if (parts.isNotEmpty() && parts.joinToString("/") in bookNames) {
+                                val target = File(archiveDir, parts.joinToString(File.separator))
+                                if (target.canonicalPath.startsWith(canonicalRoot)) {
+                                    target.parentFile?.mkdirs()
+                                    var size = 0L
+                                    try {
+                                        target.outputStream().buffered().use { out ->
+                                            val buffer = ByteArray(32 * 1024)
+                                            while (true) {
+                                                val read = zip.read(buffer)
+                                                if (read <= 0) break
+                                                size += read
+                                                totalBytes += read
+                                                BookBundle.extractionError(size, totalBytes, freeBytes)?.let {
+                                                    throw IllegalStateException(it)
                                                 }
+                                                out.write(buffer, 0, read)
                                             }
-                                        } catch (e: Exception) {
-                                            target.delete()
-                                            throw e
                                         }
-                                        if (size > 0) extracted += target to parts else target.delete()
+                                    } catch (e: Exception) {
+                                        target.delete()
+                                        throw e
                                     }
+                                    if (size > 0) extracted += target to parts else target.delete()
                                 }
                             }
                         }
@@ -272,13 +269,38 @@ object ExternalImport {
         } catch (e: Exception) {
             throw IllegalStateException("Could not read this ZIP archive.", e)
         }
-        if (extracted.isEmpty()) throw IllegalStateException("No EPUB files could be read from this ZIP archive.")
+        if (extracted.isEmpty()) throw IllegalStateException("No books could be read from this ZIP archive.")
 
         val books = ArrayList<BookEntity>()
         for ((file, parts) in extracted) {
+            val extension = file.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            val format = SUPPORTED[extension]
+            if (format == null) {
+                file.delete()
+                continue
+            }
             val fileUri = Uri.fromFile(file)
             val meta = try {
-                EpubParser.parseEpub(context, fileUri, file.name)
+                when (format) {
+                    "EPUB" -> EpubParser.parseEpub(context, fileUri, file.name)
+                    "CBZ" -> ComicParser.parse(context, fileUri, file.name).let {
+                        EpubMetadata(
+                            fileName = file.name,
+                            title = it.title,
+                            author = it.author,
+                            publishingDate = it.publishingDate,
+                            publisher = it.publisher,
+                            language = it.language,
+                            coverBitmap = it.coverBitmap,
+                            series = it.series,
+                            seriesIndex = it.seriesIndex,
+                            tags = it.tags
+                        )
+                    }
+                    "PDF" -> PdfParser.parse(context, fileUri.toString(), file.name, file.length(), file.lastModified())
+                    "CBR" -> CbrParser.parse(context, fileUri, file.name, file.length(), file.lastModified())
+                    else -> basicMeta(file.name)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -288,7 +310,7 @@ object ExternalImport {
             val entry = BookEntity(
                 uriString = fileUri.toString(),
                 fileName = file.name,
-                format = "EPUB",
+                format = format,
                 fileSize = file.length(),
                 lastModified = file.lastModified(),
                 title = meta.title,

@@ -7,7 +7,10 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.content.FileProvider
+import java.io.BufferedOutputStream
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 object FileOpener {
 
@@ -79,6 +82,110 @@ object FileOpener {
     suspend fun prepareKindleEmailIntent(context: Context, books: List<BookEntity>, kindleEmail: String): Intent {
         require(kindleEmail.isNotBlank()) { "Set your @kindle.com address in Settings first." }
         return buildAttachmentChooser(context, books, kindleEmail = kindleEmail.trim())
+    }
+
+    /**
+     * Packs every book on a shelf into one ZIP archive named after the shelf,
+     * keeping edited EPUBs and annotated PDFs as corrected copies and leaving
+     * the library originals untouched.
+     */
+    suspend fun prepareShelfZipShareIntent(context: Context, shelfName: String, books: List<BookEntity>): Intent {
+        require(books.isNotEmpty()) { "No books selected." }
+        val authority = "${context.packageName}.fileprovider"
+        val sharedDir = File(context.cacheDir, "shared_books").apply {
+            mkdirs()
+            listFiles()?.forEach { it.deleteRecursively() }
+        }
+        val sourcesDir = File(sharedDir, "_sources").apply { mkdirs() }
+        val zipFile = File(sharedDir, BookBundle.zipName(shelfName))
+        val dao = AppDatabase.getInstance(context).bookDao()
+        val usedNames = mutableSetOf<String>()
+        try {
+            ZipOutputStream(BufferedOutputStream(zipFile.outputStream())).use { zip ->
+                for (book in books) {
+                    val source = prepareZipSource(context, book, sourcesDir, dao)
+                    val entryName = BookBundle.uniqueZipEntryName(
+                        BookBundle.zipEntryName(book.fileName, book.title, book.format),
+                        usedNames
+                    )
+                    zip.putNextEntry(ZipEntry(entryName))
+                    source.inputStream().buffered().use { input -> input.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        } catch (e: Exception) {
+            zipFile.delete()
+            throw e
+        } finally {
+            sourcesDir.deleteRecursively()
+        }
+        check(zipFile.isFile && zipFile.length() > 0) { "Could not create the shelf archive." }
+        val uri = FileProvider.getUriForFile(context, authority, zipFile)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "application/zip"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "$shelfName (${books.size} book${if (books.size == 1) "" else "s"})")
+            clipData = ClipData.newUri(context.contentResolver, "Shelf archive", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return Intent.createChooser(send, "Share $shelfName")
+    }
+
+    private suspend fun prepareZipSource(context: Context, book: BookEntity, dir: File, dao: BookDao): File {
+        val extension = book.fileName.substringAfterLast('.', "").takeIf { it.isNotBlank() }
+            ?: book.format.lowercase()
+        val stem = book.fileName.substringBeforeLast('.', book.fileName)
+            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            .trim().ifBlank { "book" }.take(80)
+
+        if (book.format == "EPUB" && book.metadataEdited) {
+            val dest = uniqueLocalFile(dir, stem, "epub")
+            if (runCatching { EpubExporter.export(context, book, dest) }.getOrDefault(false) && dest.isFile) {
+                return dest
+            }
+            dest.delete()
+        }
+
+        if (book.format == "PDF") {
+            val annotations = dao.getPdfAnnotationsForBookOnce(book.id)
+                .mapNotNull { PdfAnnotationCodec.decode(it) }
+            if (annotations.isNotEmpty()) {
+                val dest = uniqueLocalFile(dir, stem, "pdf")
+                val source = runCatching {
+                    PdfTextSource.textFile(context, book.uriString, book.fileSize, book.lastModified)
+                }.getOrNull()
+                if (source != null && PdfAnnotationExport.export(context, source, annotations, dest) && dest.isFile) {
+                    return dest
+                }
+                dest.delete()
+            }
+        }
+
+        val srcUri = Uri.parse(book.uriString)
+        if (srcUri.scheme == "file" && srcUri.path != null) {
+            val direct = File(srcUri.path!!)
+            if (direct.isFile) return direct
+        }
+        val dest = uniqueLocalFile(dir, stem, extension)
+        val input = if (srcUri.scheme == "file" && srcUri.path != null) {
+            File(srcUri.path!!).inputStream()
+        } else {
+            context.contentResolver.openInputStream(srcUri)
+        } ?: error("Could not read ${book.fileName}")
+        input.use { ins ->
+            dest.outputStream().buffered().use { out -> ins.copyTo(out) }
+        }
+        return dest
+    }
+
+    private fun uniqueLocalFile(dir: File, stem: String, extension: String): File {
+        var file = File(dir, if (extension.isBlank()) stem else "$stem.$extension")
+        var index = 2
+        while (file.exists()) {
+            file = File(dir, if (extension.isBlank()) "${stem}_$index" else "${stem}_$index.$extension")
+            index++
+        }
+        return file
     }
 
     /**

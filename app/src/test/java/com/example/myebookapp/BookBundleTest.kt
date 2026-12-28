@@ -18,6 +18,35 @@ class BookBundleTest {
         assertEquals(listOf("book1.epub", "sub/Book2.EPUB"), BookBundle.epubEntries(names))
     }
 
+    @Test fun findsAllBookEntriesAndSkipsJunk() {
+        val names = listOf(
+            "book1.epub",
+            "sub/Book2.PDF",
+            "comic.cbz",
+            "manga.CBR",
+            "old.mobi",
+            "kindle.azw3",
+            "notes.txt",
+            "__MACOSX/._book1.epub",
+            ".hidden/book.pdf"
+        )
+        assertEquals(
+            listOf("book1.epub", "sub/Book2.PDF", "comic.cbz", "manga.CBR", "old.mobi", "kindle.azw3"),
+            BookBundle.bookEntries(names)
+        )
+    }
+
+    @Test fun sharedShelfNamesAndEntriesAreSafeAndUnique() {
+        assertEquals("My Books.zip", BookBundle.zipName("My Books"))
+        assertEquals("a_b.zip", BookBundle.zipName("a:b"))
+        assertEquals("My_Title.epub", BookBundle.zipEntryName("", "My:Title", "EPUB"))
+        assertEquals("book.pdf", BookBundle.zipEntryName("", "", "PDF"))
+        val used = mutableSetOf<String>()
+        assertEquals("Book.epub", BookBundle.uniqueZipEntryName("Book.epub", used))
+        assertEquals("Book_2.epub", BookBundle.uniqueZipEntryName("Book.epub", used))
+        assertEquals("Book_3.epub", BookBundle.uniqueZipEntryName("Book.epub", used))
+    }
+
     @Test fun rejectsTraversalAndHiddenPaths() {
         assertTrue(BookBundle.safeRelativeParts("../evil.epub").isEmpty())
         assertTrue(BookBundle.safeRelativeParts("a/../../evil.epub").isEmpty())

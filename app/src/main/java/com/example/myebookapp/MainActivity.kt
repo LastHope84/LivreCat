@@ -1150,7 +1150,7 @@ Scaffold(topBar={ TopAppBar(navigationIcon={ IconButton(enabled=!bulkSaving, onC
         }
     ) {
         if (shelfShareLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        else Icon(painterResource(R.drawable.ic_share), contentDescription = "Share shelf")
+        else Icon(painterResource(R.drawable.ic_share), contentDescription = "Share shelf as ZIP")
     }
     IconButton(onClick = {
         listMode = !listMode
@@ -2164,15 +2164,16 @@ showBulkShareConfirm.let { if (it) {
 } }
 if (showShelfShareConfirm) {
     val count = shelfShareIds.size
-    val shelfLabel = shelfShareName.ifBlank { "this shelf" }
+    val shelfLabel = shelfShareName.ifBlank { "Shelf" }
+    val zipName = BookBundle.zipName(shelfLabel)
     AlertDialog(
         onDismissRequest = { if (!preparingShelfShare) { showShelfShareConfirm = false; shelfShareIds = emptyList() } },
-        title = { Text("Share shelf?") },
+        title = { Text("Share shelf as ZIP?") },
         text = {
             Text(
                 (if (count == 1) "1 book on \"$shelfLabel\""
                 else "All $count books on \"$shelfLabel\"") +
-                    " will be attached to a share request. Edited books and annotated PDFs are attached as copies with those changes; originals stay untouched."
+                    " will be packed into one ZIP archive named \"$zipName\". Edited books and annotated PDFs are included with those changes; originals stay untouched."
             )
         },
         confirmButton = {
@@ -2185,17 +2186,17 @@ if (showShelfShareConfirm) {
                             val intent = withContext(Dispatchers.IO) {
                                 val books = dao.getByIds(ids)
                                 check(books.isNotEmpty() && books.size == ids.size) { "Some books on this shelf are no longer in the library." }
-                                FileOpener.prepareShareIntent(ctx, books)
+                                FileOpener.prepareShelfZipShareIntent(ctx, shelfLabel, books)
                             }
                             ctx.startActivity(intent)
                             showShelfShareConfirm = false
                             shelfShareIds = emptyList()
                         } catch (e: CancellationException) { throw e }
-                        catch (e: Exception) { Toast.makeText(ctx, "Could not prepare sharing: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show() }
+                        catch (e: Exception) { Toast.makeText(ctx, "Could not prepare the shelf ZIP: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show() }
                         finally { preparingShelfShare = false }
                     }
                 }
-            }) { Text(if (preparingShelfShare) "Preparing…" else "Share") }
+            }) { Text(if (preparingShelfShare) "Preparing…" else "Share ZIP") }
         },
         dismissButton = { TextButton(enabled = !preparingShelfShare, onClick = { showShelfShareConfirm = false; shelfShareIds = emptyList() }) { Text("Cancel") } }
     )

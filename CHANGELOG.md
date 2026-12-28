@@ -3,6 +3,13 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.10]
+### Changed
+- **Share shelf as a ZIP archive.** The top-bar Share shelf action now packs every book on the shelf into one ZIP named after the shelf (for example "Sci-Fi.zip") instead of attaching separate files, after confirming the shelf name, archive name and book count. Edited EPUBs and annotated PDFs are included as corrected copies; originals stay untouched.
+- **ZIP bundles accept more than EPUBs.** Importing a ZIP containing EPUB, PDF, CBZ, CBR, MOBI, AZW3, AZW or PRC books now extracts them all onto a custom shelf named after the archive, so a shared shelf comes back complete; a ZIP of comic page images is still treated as a comic.
+### Tests
+- Bundle unit tests and SQLite/source guardrails cover the new book entries, safe archive names, unique entry names, ZIP shelf share wiring and receiving formats; the Python suite passes.
+
 ## [2.3.9]
 ### Added
 - **Share a whole shelf.** A share icon in the library top bar shares every book on the current shelf in one request. It works for All Books, Favorites, reading status and format shelves, custom shelves and smart shelves, follows an active search, asks first with the shelf name and count, and reuses the same attachments as book sharing (edited EPUBs and annotated PDFs as corrected copies, originals untouched). Smart-shelf Select all now uses the same filter too.

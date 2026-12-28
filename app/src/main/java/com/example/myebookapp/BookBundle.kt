@@ -3,9 +3,9 @@ package com.example.myebookapp
 import java.util.Locale
 
 /**
- * Pure rules for a ZIP archive that holds several EPUBs. The archive becomes a
- * custom shelf named after the ZIP, and each EPUB becomes an ordinary library
- * book; this object only decides what counts as a bundle entry and builds safe
+ * Pure rules for a ZIP archive that holds several books. The archive becomes a
+ * custom shelf named after the ZIP, and each book becomes an ordinary library
+ * entry; this object only decides what counts as a bundle entry and builds safe
  * relative paths for extracted files and their Downloads copies.
  */
 internal object BookBundle {
@@ -17,6 +17,7 @@ internal object BookBundle {
     // Android and browsers rename a second download of the same file
     // "Name (1).zip"; that should still find the shelf made by the first copy.
     private val DUPLICATE_SUFFIX = Regex("\\s*\\(\\d+\\)$")
+    private val BOOK_EXTENSIONS = setOf("epub", "pdf", "cbz", "cbr", "mobi", "azw3", "azw", "prc")
 
     fun shelfName(fileName: String): String = fileName.substringBeforeLast('.').trim()
         .replace(Regex("\\s+"), " ")
@@ -35,6 +36,9 @@ internal object BookBundle {
     /** A folder-safe form of [shelfName] for app storage and Downloads. */
     fun folderName(fileName: String): String = folderForShelf(shelfName(fileName))
 
+    /** The file name of a shared shelf archive, named after the shelf. */
+    fun zipName(shelfName: String): String = folderForShelf(shelfName) + ".zip"
+
     /**
      * Normalized relative path pieces for a ZIP entry, or empty for hidden
      * files, macOS metadata and anything trying to climb out of the target
@@ -52,13 +56,41 @@ internal object BookBundle {
         }
     }
 
-    /** Normalized EPUB entries in a ZIP, in archive order. */
-    fun epubEntries(names: List<String>): List<String> = names.mapNotNull { raw ->
+    private fun entriesWith(names: List<String>, accepted: Set<String>): List<String> = names.mapNotNull { raw ->
         val normalized = raw.replace('\\', '/').trimStart('/')
         val parts = safeRelativeParts(normalized)
         if (parts.isEmpty()) return@mapNotNull null
-        if (parts.last().substringAfterLast('.', "").lowercase(Locale.ROOT) != "epub") return@mapNotNull null
+        if (parts.last().substringAfterLast('.', "").lowercase(Locale.ROOT) !in accepted) return@mapNotNull null
         parts.joinToString("/")
+    }
+
+    /** Normalized EPUB entries in a ZIP, in archive order. */
+    fun epubEntries(names: List<String>): List<String> = entriesWith(names, setOf("epub"))
+
+    /** Normalized supported book entries (EPUB, PDF, comics, MOBI/AZW3) in a ZIP, in archive order. */
+    fun bookEntries(names: List<String>): List<String> = entriesWith(names, BOOK_EXTENSIONS)
+
+    /** A safe entry name for a book inside a shared shelf archive. */
+    fun zipEntryName(fileName: String, title: String, format: String): String {
+        val extension = format.lowercase(Locale.ROOT).ifBlank { "book" }
+        var name = fileName.trim().replace(UNSAFE, "_").trim('.', ' ')
+        if (name.isBlank()) name = title.trim().replace(UNSAFE, "_").trim('.', ' ')
+        if (name.isBlank()) name = "book"
+        if (!name.contains('.')) name = "$name.$extension"
+        return name
+    }
+
+    /** Adds a numeric suffix when two books in a shared archive have the same name. */
+    fun uniqueZipEntryName(candidate: String, used: MutableSet<String>): String {
+        var name = candidate
+        var index = 2
+        while (!used.add(name.lowercase(Locale.ROOT))) {
+            val base = candidate.substringBeforeLast('.')
+            val ext = candidate.substringAfterLast('.', "")
+            name = if (ext.isNotEmpty()) "${base}_$index.$ext" else "${base}_$index"
+            index++
+        }
+        return name
     }
 
     /** The relative folder under Downloads/MyEbookApp for an extracted EPUB. */

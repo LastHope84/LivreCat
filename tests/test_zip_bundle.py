@@ -1,4 +1,4 @@
-"""Guardrails for ZIP book bundles: a ZIP of EPUBs becomes a shelf."""
+"""Guardrails for ZIP book bundles: a ZIP of books becomes a shelf."""
 import unittest
 from pathlib import Path
 
@@ -19,7 +19,8 @@ class ZipBundleTest(unittest.TestCase):
     def test_bundle_detection_and_safe_paths(self):
         self.assertIn('internal object BookBundle', BUNDLE)
         for token in ('fun shelfName(', 'fun folderName(', 'fun safeRelativeParts(',
-                      'fun epubEntries(', 'fun downloadsFolder(',
+                      'fun epubEntries(', 'fun bookEntries(', 'fun downloadsFolder(',
+                      'fun zipName(', 'fun zipEntryName(', 'fun uniqueZipEntryName(',
                       'fun extractionError(', 'MAX_EPUB_BYTES', 'MAX_TOTAL_BYTES',
                       'MIN_FREE_SPACE_BYTES'):
             self.assertIn(token, BUNDLE)
@@ -28,20 +29,25 @@ class ZipBundleTest(unittest.TestCase):
         self.assertIn('it == ".."', BUNDLE)
         self.assertIn('Not enough free space to extract this ZIP archive', BUNDLE)
         unit = (ROOT / 'app/src/test/java/com/example/myebookapp/BookBundleTest.kt').read_text()
-        for name in ('findsEpubEntriesAndSkipsJunk', 'rejectsTraversalAndHiddenPaths',
+        for name in ('findsEpubEntriesAndSkipsJunk', 'findsAllBookEntriesAndSkipsJunk',
+                     'rejectsTraversalAndHiddenPaths', 'sharedShelfNamesAndEntriesAreSafeAndUnique',
                      'shelfAndFolderNamesAreSafe', 'downloadsCopyKeepsNestedFoldersUnderArchiveFolder',
                      'largeEpubBundlesFitWithinFreeSpace'):
             self.assertIn(name, unit)
 
-    def test_import_extracts_epubs_and_creates_custom_shelf(self):
+    def test_import_extracts_books_and_creates_custom_shelf(self):
         for token in ('suspend fun importBatch(', 'private suspend fun importBookBundle(',
-                      'BookBundle.epubEntries(', 'ZipInputStream', 'imports/archives' if False else '"archives"',
+                      'BookBundle.bookEntries(', 'ZipInputStream', 'imports/archives' if False else '"archives"',
                       'CustomShelf(name = shelfName)', 'addBooksToCustomShelf',
                       'createCustomShelf', 'ImportCopies.save(context, file, BookBundle.downloadsFolder',
                       'archiveDir.usableSpace', 'BookBundle.extractionError('):
             self.assertIn(token, IMPORT)
         self.assertIn('ImportBatch', IMPORT)
-        self.assertIn('epubNames', IMPORT)
+        self.assertIn('bookNames', IMPORT)
+        self.assertIn('"PDF" -> PdfParser.parse', IMPORT)
+        self.assertIn('"CBR" -> CbrParser.parse', IMPORT)
+        self.assertIn('"CBZ" -> ComicParser.parse', IMPORT)
+        self.assertIn('No books could be read from this ZIP archive.', IMPORT)
         # A bundle is limited by free storage, not a fixed 512 MB cap.
         self.assertNotIn('totalBytes > 512L * 1024 * 1024', IMPORT)
         self.assertNotIn('size > 128L * 1024 * 1024', IMPORT)
@@ -86,11 +92,11 @@ class ZipBundleTest(unittest.TestCase):
 
     def test_docs_describe_zip_bundles(self):
         for text in (GUIDE, DOC):
-            self.assertIn('ZIP containing EPUB', text)
+            self.assertIn('ZIP containing EPUB, PDF, CBZ, CBR, MOBI or AZW3', text)
             self.assertIn('custom shelf named after', text)
             self.assertIn('Downloads/MyEbookApp', text)
             self.assertIn('enough free space', text)
-        self.assertIn('ZIP (EPUB bundle)', README)
+        self.assertIn('ZIP (book bundle)', README)
         self.assertIn('ZIP of EPUBs becomes a shelf', CHANGELOG)
         self.assertIn('ZIP of EPUBs as a library shelf', ROADMAP)
 
