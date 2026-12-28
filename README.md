@@ -63,6 +63,7 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
 - Folder scanning with a background service, **Add File**, or opening a book from any file manager.
 - Search titles, authors, publishers, series and tags; full-text search inside books on demand.
 - Cover grid or detailed list, favourites, read/to-read/finished shelves, custom shelves, automatic **Created** and **Received via LocalSend** shelves for books written in the app or received from another device, and an A–Z rail for large shelves.
+- Share a whole shelf in one request from the library top bar, following any active search and confirming the shelf name and book count first.
 - Duplicate cleanup, a removed-books list that stays removed, reading statistics and an activity log.
 - Backup and restore to a `.zip`, optionally including the book files the app owns.
 - A short two-page, skippable first-run welcome: page 1 covers adding books and how restoring a backup works with Add Folder / Add File / Restore shortcuts, page 2 covers the reader basics; an empty-library starter card and one-time reading tip; replay it from Settings.

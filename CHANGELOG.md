@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.9]
+### Added
+- **Share a whole shelf.** A share icon in the library top bar shares every book on the current shelf in one request. It works for All Books, Favorites, reading status and format shelves, custom shelves and smart shelves, follows an active search, asks first with the shelf name and count, and reuses the same attachments as book sharing (edited EPUBs and annotated PDFs as corrected copies, originals untouched). Smart-shelf Select all now uses the same filter too.
+### Tests
+- SQLite tests cover smart shelf ID queries and converted-original visibility; source guardrails cover the share action, confirmation, smart-shelf filtering and guide wording; the Python suite passes.
+
 ## [2.3.8]
 ### Added
 - **Edit smart shelves.** Each smart shelf in the library menu now has Edit beside Delete. Edit opens the same dialog prefilled with the shelf's name and filter, and saving updates the shelf in place without changing its position or selection; matching books refresh straight away. + New smart shelf still creates a fresh one.

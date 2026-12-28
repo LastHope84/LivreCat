@@ -234,6 +234,9 @@ By default, converted EPUBs are in the app's private storage. In Settings, Choos
 ### Share
 Tap a book, then Share, and choose an app from Android's share sheet. The app prepares the book file as an attachment; you finish the action in the chosen app. If you edited the book's details or cover in the app, the attachment is a copy that includes those corrections; the original file is untouched. The reader's ⋮ menu also has Share, so a book can be shared without leaving it, including right after Fix text, Check book or another repair; the file shared is the one on disk with those fixes in it. After Check book fixes dead spine links, its dialog offers Share directly too.
 
+### Share a shelf
+Open a shelf (All Books, Favorites, a reading status, format, custom shelf or smart shelf) and tap the share icon in the top bar. LivreCat asks first, naming the shelf and showing how many books will be attached; every book on the shelf matching any active search is attached to one share request, and a shelf with one book shares it as a single attachment. Edited EPUBs and PDFs with annotations are shared as corrected copies while the originals stay untouched. Large shelves may take a moment to prepare, and some receiving apps limit how many files one share can carry.
+
 ### Kindle
 In the library menu, open Settings, enter your Send to Kindle email and tap Save. Open an EPUB's details and tap Send to Kindle; choose an email app in the chooser, check the prepared message and send it yourself. A non-EPUB must first be converted for this button. Delivery depends on your mail app and Amazon's current requirements, including approved sender settings.
 

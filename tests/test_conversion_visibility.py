@@ -50,7 +50,7 @@ class VisibilityTests(unittest.TestCase):
                     shelfId=1, sort='title', reverse=0, byAuthor=0,
                     series='shared series', publisher='publisher',
                     format=None, tag=None, author='author', sourceFormat='TXT')
-        if name == 'smartPaged':
+        if name in ('smartPaged', 'getSmartIds'):
             args['q'] = 'shared'
         args.update(kwargs)
         sql = QUERIES[name]

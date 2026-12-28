@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -356,6 +357,11 @@ var bulkRemoveConfirm by remember { mutableStateOf(false) }
 var removingSelected by remember { mutableStateOf(false) }
 var preparingBulkShare by remember { mutableStateOf(false) }
 var preparingShare by remember { mutableStateOf(false) }
+var showShelfShareConfirm by remember { mutableStateOf(false) }
+var preparingShelfShare by remember { mutableStateOf(false) }
+var shelfShareLoading by remember { mutableStateOf(false) }
+var shelfShareIds by remember { mutableStateOf<List<Long>>(emptyList()) }
+var shelfShareName by remember { mutableStateOf("") }
 var sortMode by remember { mutableStateOf(ThemePrefs.getSort(ctx)) }
 var sortReversed by remember { mutableStateOf(ThemePrefs.isSortReversed(ctx)) }
 var showSortMenu by remember { mutableStateOf(false) }
@@ -540,8 +546,12 @@ if (!showConverted) {
 }
 fun convertBook(book: BookEntity) = convertBooks(listOf(book), true)
 
-suspend fun idsOnShelf(tab: LibraryTab, custom: Long?, f: String?): List<Long> {
+suspend fun idsOnShelf(tab: LibraryTab, custom: Long?, f: String?, smart: SmartShelf? = null, rawSearch: String = ""): List<Long> {
     return when {
+        smart != null -> {
+            val q = listOfNotNull(smart.query?.takeIf { it.isNotBlank() }, rawSearch.takeIf { it.isNotBlank() }).joinToString(" ")
+            dao.getSmartIds(smart.status, smart.format, smart.series, smart.tag, q, showConvertedOriginals)
+        }
         custom != null -> if (f == null) dao.getCustomShelfBookIds(custom, showConvertedOriginals) else dao.searchCustomShelfIds(custom, f, showConvertedOriginals)
         tab == LibraryTab.ALL -> if (f == null) dao.getAllIds(showConvertedOriginals) else dao.searchAllIds(f, showConvertedOriginals)
         tab == LibraryTab.RECENT -> if (f == null) dao.getRecentlyAddedIds(showConvertedOriginals) else dao.searchRecentlyAddedIds(f, showConvertedOriginals)
@@ -599,10 +609,12 @@ fun selectAllOnShelf() {
     val selectedTab = tab
     val custom = selectedCustomId
     val search = toFtsQuery(dbQry)
+    val smart = activeSmart
+    val rawSearch = dbQry
     selectingAll = true
     selectAllJob = scp.launch {
         try {
-            val ids = withContext(Dispatchers.IO) { idsOnShelf(selectedTab, custom, search) }
+            val ids = withContext(Dispatchers.IO) { idsOnShelf(selectedTab, custom, search, smart, rawSearch) }
             if (generation == selectAllGeneration && selMode) {
                 selIds = ids.toSet()
                 selectAllPrevious = previous
@@ -1103,6 +1115,43 @@ Scaffold(topBar={ TopAppBar(navigationIcon={ IconButton(enabled=!bulkSaving, onC
         }
     }) { Text("Actions") }
 } else {
+    val canShareShelf = paged.itemCount > 0 && paged.loadState.refresh !is LoadState.Loading
+    IconButton(
+        enabled = canShareShelf && !shelfShareLoading && !preparingShelfShare,
+        onClick = {
+            if (!shelfShareLoading) {
+                val selectedTab = tab
+                val custom = selectedCustomId
+                val search = toFtsQuery(dbQry)
+                val smart = activeSmart
+                val rawSearch = dbQry
+                val name = customShelves.firstOrNull { it.id == selectedCustomId }?.name ?: activeSmart?.name ?: tab.title
+                shelfShareName = name
+                shelfShareIds = emptyList()
+                shelfShareLoading = true
+                scp.launch {
+                    try {
+                        val ids = withContext(Dispatchers.IO) { idsOnShelf(selectedTab, custom, search, smart, rawSearch) }
+                        if (ids.isEmpty()) {
+                            Toast.makeText(ctx, "This shelf has no books to share.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            shelfShareIds = ids
+                            showShelfShareConfirm = true
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Toast.makeText(ctx, "Could not read this shelf: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
+                    } finally {
+                        shelfShareLoading = false
+                    }
+                }
+            }
+        }
+    ) {
+        if (shelfShareLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        else Icon(painterResource(R.drawable.ic_share), contentDescription = "Share shelf")
+    }
     IconButton(onClick = {
         listMode = !listMode
         ThemePrefs.saveLibraryView(ctx, if (listMode) "list" else "grid")
@@ -2113,6 +2162,44 @@ showBulkShareConfirm.let { if (it) {
         }) {Text(if (preparingBulkShare) "Preparing…" else "Share")}
     }, dismissButton={TextButton(enabled=!preparingBulkShare,onClick={showBulkShareConfirm=false}){Text("Cancel")}})
 } }
+if (showShelfShareConfirm) {
+    val count = shelfShareIds.size
+    val shelfLabel = shelfShareName.ifBlank { "this shelf" }
+    AlertDialog(
+        onDismissRequest = { if (!preparingShelfShare) { showShelfShareConfirm = false; shelfShareIds = emptyList() } },
+        title = { Text("Share shelf?") },
+        text = {
+            Text(
+                (if (count == 1) "1 book on \"$shelfLabel\""
+                else "All $count books on \"$shelfLabel\"") +
+                    " will be attached to a share request. Edited books and annotated PDFs are attached as copies with those changes; originals stay untouched."
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = !preparingShelfShare && count > 0, onClick = {
+                if (!preparingShelfShare) {
+                    preparingShelfShare = true
+                    val ids = shelfShareIds
+                    scp.launch {
+                        try {
+                            val intent = withContext(Dispatchers.IO) {
+                                val books = dao.getByIds(ids)
+                                check(books.isNotEmpty() && books.size == ids.size) { "Some books on this shelf are no longer in the library." }
+                                FileOpener.prepareShareIntent(ctx, books)
+                            }
+                            ctx.startActivity(intent)
+                            showShelfShareConfirm = false
+                            shelfShareIds = emptyList()
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: Exception) { Toast.makeText(ctx, "Could not prepare sharing: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show() }
+                        finally { preparingShelfShare = false }
+                    }
+                }
+            }) { Text(if (preparingShelfShare) "Preparing…" else "Share") }
+        },
+        dismissButton = { TextButton(enabled = !preparingShelfShare, onClick = { showShelfShareConfirm = false; shelfShareIds = emptyList() }) { Text("Cancel") } }
+    )
+}
 bulkRemoveConfirm.let { if (it) {
     AlertDialog(
         onDismissRequest={ if (!removingSelected) bulkRemoveConfirm=false },
