@@ -34,7 +34,7 @@ internal object PageKeys {
         KeyEvent.KEYCODE_PAGE_UP,
         KeyEvent.KEYCODE_DPAD_LEFT,
         KeyEvent.KEYCODE_DPAD_UP,
-        KeyEvent.KEYCODE_BACKSPACE,
+        // Android's KEYCODE_DEL is the Backspace key.
         KeyEvent.KEYCODE_DEL,
         KeyEvent.KEYCODE_FORWARD_DEL,
         KeyEvent.KEYCODE_BUTTON_L1,

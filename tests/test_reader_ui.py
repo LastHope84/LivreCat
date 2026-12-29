@@ -44,7 +44,7 @@ class ReaderAccessibilityTest(unittest.TestCase):
         for code in (
             'KEYCODE_VOLUME_DOWN', 'KEYCODE_PAGE_DOWN', 'KEYCODE_DPAD_RIGHT',
             'KEYCODE_SPACE', 'KEYCODE_ENTER', 'KEYCODE_VOLUME_UP',
-            'KEYCODE_PAGE_UP', 'KEYCODE_DPAD_LEFT', 'KEYCODE_BACKSPACE',
+            'KEYCODE_PAGE_UP', 'KEYCODE_DPAD_LEFT', 'KEYCODE_DEL',
         ):
             self.assertIn(code, self.KEYS)
         self.assertIn('fun isForward', self.KEYS)
