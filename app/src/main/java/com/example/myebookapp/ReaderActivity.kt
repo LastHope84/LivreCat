@@ -162,6 +162,7 @@ class ReaderActivity : FragmentActivity() {
     private var lastTouchLockHintAt: Long = 0L
     private var lastCenterTapAt: Long = 0L
     private var touchLockPrompt by mutableStateOf<TouchLockPrompt?>(null)
+    private val volumeKeyGuard by lazy { VolumeKeyGuard(this) }
     private val touchLockHoldDetector by lazy {
         TouchLockHoldDetector(
             canStart = { canToggleTouchByGesture() },
@@ -1800,6 +1801,7 @@ class ReaderActivity : FragmentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_UP && volumeKeyGuard.consumeUp(event.keyCode)) return true
         // Intercept before the Readium WebView can turn an arrow, Page Down or
         // Space into its own scrolling: a Boox side button or page-turner often
         // sends exactly those keys.
@@ -1807,7 +1809,11 @@ class ReaderActivity : FragmentActivity() {
             if (event.action == KeyEvent.ACTION_DOWN) finish()
             return true
         }
-        if (handlePageKey(event)) return true
+        if (handlePageKey(event)) {
+            if (event.action == KeyEvent.ACTION_DOWN) volumeKeyGuard.onConsumedDown(event.keyCode)
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_DOWN) volumeKeyGuard.onDownPassedThrough(event.keyCode)
         return super.dispatchKeyEvent(event)
     }
 
@@ -1898,6 +1904,7 @@ class ReaderActivity : FragmentActivity() {
     override fun onPause() {
         super.onPause()
         touchLockHoldDetector.clear()
+        volumeKeyGuard.clear()
         closeReadingSession()
         val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
         val pub = publication

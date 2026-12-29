@@ -17,7 +17,7 @@ class ReaderKeyTest(unittest.TestCase):
     def test_volume_keys_defer_to_volume_during_read_aloud(self):
         self.assertIn('if (settings.volumeKeysTurnPages && !anySheet && !isLoading && ttsState == TtsState.IDLE)', READER)
         self.assertIn('override fun dispatchKeyEvent(event: KeyEvent): Boolean', READER)
-        self.assertIn('if (handlePageKey(event)) return true', READER)
+        self.assertIn('if (handlePageKey(event)) {', READER)
         self.assertIn('if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)', READER)
 
 
@@ -39,6 +39,25 @@ class ReaderAccessibilityTest(unittest.TestCase):
         self.assertIn('Text("Disable Touch While Reading"', self.SETTINGS)
         self.assertIn('Text("Physical Keys Turn Pages"', self.SETTINGS)
         self.assertIn('ReaderSettingsStore.save(context, updated)', self.SETTINGS)
+
+    def test_volume_page_keys_do_not_change_system_volume(self):
+        keys = (SRC / 'PageKeys.kt').read_text()
+        self.assertIn('fun isVolumeKey(keyCode: Int)', keys)
+        guard = (SRC / 'VolumeKeyGuard.kt').read_text()
+        self.assertIn('class VolumeKeyGuard', guard)
+        self.assertIn('getStreamVolume(AudioManager.STREAM_MUSIC)', guard)
+        self.assertIn('setStreamVolume(AudioManager.STREAM_MUSIC, before, 0)', guard)
+        self.assertIn('handler.postDelayed(', guard)
+        for name, source in (('epub', READER), ('page', PAGE)):
+            with self.subTest(name):
+                self.assertIn('private val volumeKeyGuard by lazy { VolumeKeyGuard(this) }', source)
+                self.assertIn('volumeKeyGuard.consumeUp(event.keyCode)', source)
+                self.assertIn('volumeKeyGuard.onConsumedDown(event.keyCode)', source)
+                self.assertIn('volumeKeyGuard.onDownPassedThrough(event.keyCode)', source)
+                self.assertLess(
+                    source.index('volumeKeyGuard.consumeUp(event.keyCode)'),
+                    source.index('handlePageKey(event)') if name == 'epub' else source.index('val handler = pageKeyHandler')
+                )
 
     def test_page_keys_cover_volume_keyboard_and_page_turners(self):
         for code in (

@@ -40,7 +40,8 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
   remembered right-to-left mode for manga.
 - **Physical keys and touch lock**: Volume Down, Page Down, Right, Space or Enter turns forward
   and Volume Up, Page Up, Left or Backspace turns back in EPUB, PDF and comics, including Boox
-  side buttons and Bluetooth page turners. Disable Touch While Reading ignores every tap, swipe,
+  side buttons and Bluetooth page turners; volume keys used for pages do not change the device
+  volume, including on BOOX firmware that adjusts it on release. Disable Touch While Reading ignores every tap, swipe,
   pinch and zoom in the reader so a stray touch cannot turn a page; Back or Esc leaves the book,
   double-tap the center of the page to unlock touch and bring the controls back, and hold the
   center for 3 seconds to confirm turning touch lock on or off. Touch works again in the library.

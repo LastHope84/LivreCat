@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.16]
+### Fixed
+- **Page-turn volume keys no longer change the device volume.** In both the EPUB and PDF/comic readers, a volume key used to turn a page now has its matching key-up consumed at the Activity level, and a small guard restores the media volume if BOOX firmware changes it on release anyway. Normal volume control and TTS volume keys stay untouched, and the guide and README mention the behavior.
+### Tests
+- Guardrails cover the volume key helper, the guard's release restoration and its wiring in both readers; the 507-test Python suite and Android unit tests pass.
+
 ## [2.3.15]
 ### Changed
 - **Touch lock hold now asks first, both ways.** Holding the center of the page for 3 seconds in the EPUB, PDF or comic reader now opens a confirmation before turning Disable Touch While Reading on or off, instead of locking immediately. The fast center double-tap unlock stays available, and Back/Esc still leaves the book directly. The hints, guide and README describe the confirmation prompt.

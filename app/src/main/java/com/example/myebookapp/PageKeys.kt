@@ -45,4 +45,7 @@ internal object PageKeys {
     }
 
     fun isPageTurn(keyCode: Int): Boolean = isForward(keyCode) || isBackward(keyCode)
+
+    fun isVolumeKey(keyCode: Int): Boolean =
+        keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP
 }

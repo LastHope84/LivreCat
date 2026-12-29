@@ -190,6 +190,7 @@ class PageReaderActivity : FragmentActivity() {
             onHold = { touchLockGestureHandler?.invoke() }
         )
     }
+    private val volumeKeyGuard by lazy { VolumeKeyGuard(this) }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val decor = window.decorView
@@ -203,6 +204,7 @@ class PageReaderActivity : FragmentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_UP && volumeKeyGuard.consumeUp(event.keyCode)) return true
         // With touch locked there is no on-screen UI to close, so Esc/Back
         // must be the physical way out of the reader. Touch works again in
         // the library, where Reading Accessibility can switch the lock off.
@@ -212,8 +214,10 @@ class PageReaderActivity : FragmentActivity() {
         }
         val handler = pageKeyHandler
         if (handler != null && PageKeys.isPageTurn(event.keyCode) && handler(event.keyCode, event)) {
+            if (event.action == KeyEvent.ACTION_DOWN) volumeKeyGuard.onConsumedDown(event.keyCode)
             return true
         }
+        if (event.action == KeyEvent.ACTION_DOWN) volumeKeyGuard.onDownPassedThrough(event.keyCode)
         return super.dispatchKeyEvent(event)
     }
 
@@ -458,6 +462,7 @@ class PageReaderActivity : FragmentActivity() {
 
     override fun onPause() {
         touchLockHoldDetector.clear()
+        volumeKeyGuard.clear()
         closeReadingSession()
         savePage(currentPage)
         super.onPause()
