@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.17]
+### Fixed
+- **Layout options now override the EPUB's built-in spacing.** Font size, line spacing and page margins are always sent as the reader's own settings, even when they are still at their defaults, and Readium's advanced overrides stay active. The app now also carries a last-loaded Readium stylesheet copy whose line-height, font-size and page-margin rules use `!important` (with a harmless specificity lift so book ID selectors cannot win), so an EPUB that embeds its own `!important` spacing or inline line-height no longer becomes the baseline. For example, a book with line-height 2 now follows the slider when set to 1.0.
+### Tests
+- Guardrails cover the always-sent layout preferences, the no-conditional-typography rule and the override stylesheet in every Readium layout variant; the 514-test Python suite and Android unit tests pass.
+
 ## [2.3.16]
 ### Fixed
 - **Page-turn volume keys no longer change the device volume.** In both the EPUB and PDF/comic readers, a volume key used to turn a page now has its matching key-up consumed at the Activity level, and a small guard restores the media volume if BOOX firmware changes it on release anyway. Normal volume control and TTS volume keys stay untouched, and the guide and README mention the behavior.

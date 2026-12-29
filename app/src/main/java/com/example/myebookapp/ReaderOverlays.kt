@@ -106,7 +106,6 @@ data class ReaderSettings(
     val keepScreenAwake: Boolean = true
 ) {
     fun toEpubPreferences(): EpubPreferences {
-        val customTypography = font != ReaderFontOption.DEFAULT || abs(lineHeight - 1.4) > 0.05
         val rTheme = when (pageTheme) {
             ReaderPageTheme.LIGHT, ReaderPageTheme.EINK -> Theme.LIGHT
             ReaderPageTheme.SEPIA -> Theme.SEPIA
@@ -128,7 +127,13 @@ data class ReaderSettings(
             textColor = customText,
             fontFamily = font.family,
             fontSize = fontSize,
-            lineHeight = if (customTypography) lineHeight else null,
+            // Every layout option is sent, even when it is still at its
+            // default: leaving line height unset let an EPUB's own spacing
+            // become the reader's starting point, so moving the slider to 1
+            // could still show the book's 2. Publisher styles stay enabled for
+            // what the controls do not manage, while Readium's advanced mode
+            // makes these values override the book's built-in typography.
+            lineHeight = lineHeight,
             pageMargins = pageMargins,
             scroll = scrollMode,
             // Readium draws the two columns itself; it ignores this while scrolling.
@@ -136,7 +141,7 @@ data class ReaderSettings(
             // loud: preferences are merged, so leaving it unset would keep the
             // two columns the reader had already asked for.
             columnCount = if (twoPage) ColumnCount.TWO else ColumnCount.AUTO,
-            publisherStyles = if (customTypography) false else null
+            publisherStyles = false
         )
     }
 }
