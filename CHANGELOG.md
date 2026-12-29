@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.14]
+### Added
+- **Gesture toggle for touch lock.** With touch unlocked, holding the center of the page for 3 seconds turns Disable Touch While Reading back on in the EPUB, PDF and comic readers, so keys-only reading can be restored without opening the settings or reader menu. The gesture cancels when the finger moves, lifts, or a second finger touches the screen. The unlock hint, guide and README now describe both the hold-to-lock and center double-tap-to-unlock gestures.
+### Tests
+- Guardrails cover the hold detector, its wiring in both readers, the gesture handler bridge and the updated guide wording; the 506-test Python suite and Android unit tests pass.
+
 ## [2.3.13]
 ### Fixed
 - **Touch lock escape when no Back button is reachable.** With Disable Touch While Reading on and the system bars hidden, double-tapping the center of the page in the EPUB, PDF or comic reader now unlocks touch and brings the reader controls back, so Back is available again. Back/Esc still leaves the book directly, and the hint, guide and README now mention the double-tap gesture.

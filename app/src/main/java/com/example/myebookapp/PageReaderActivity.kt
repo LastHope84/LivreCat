@@ -12,6 +12,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -178,6 +180,29 @@ class PageReaderActivity : FragmentActivity() {
 
     /** Set by the composable so hardware keys reach the current pager state. */
     internal var pageKeyHandler: ((Int, KeyEvent) -> Boolean)? = null
+
+    /** Set by the composable so a center hold can turn touch lock back on. */
+    internal var touchLockGestureHandler: (() -> Unit)? = null
+
+    private val touchLockHoldDetector by lazy {
+        TouchLockHoldDetector(
+            canStart = {
+                touchLockGestureHandler != null && !ReaderSettingsStore.load(this).touchLocked
+            },
+            onHold = { touchLockGestureHandler?.invoke() }
+        )
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val decor = window.decorView
+        touchLockHoldDetector.onTouchEvent(
+            event,
+            decor.width,
+            decor.height,
+            ViewConfiguration.get(this).scaledTouchSlop.toFloat()
+        )
+        return super.dispatchTouchEvent(event)
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // With touch locked there is no on-screen UI to close, so Esc/Back
@@ -434,12 +459,14 @@ class PageReaderActivity : FragmentActivity() {
     }
 
     override fun onPause() {
+        touchLockHoldDetector.clear()
         closeReadingSession()
         savePage(currentPage)
         super.onPause()
     }
 
     override fun onDestroy() {
+        touchLockHoldDetector.clear()
         source?.close()
         textSource?.close()
         loader?.clear()
@@ -971,6 +998,22 @@ private fun PageReaderScreen(
         Toast.makeText(context, TouchLockEscape.UNLOCKED_MESSAGE, Toast.LENGTH_SHORT).show()
     }
 
+    fun lockTouchFromGesture() {
+        if (readerSettings.touchLocked) return
+        if (showSearch || showPagePicker || showQuotes || showBookmarks ||
+            dictWord != null || pendingQuote != null || pendingText != null || annotationTool != null
+        ) {
+            return
+        }
+        val updated = readerSettings.copy(touchLocked = true)
+        readerSettings = updated
+        ReaderSettingsStore.save(context, updated)
+        chromeVisible = false
+        selection = null
+        annotationTool = null
+        Toast.makeText(context, TouchLockEscape.LOCKED_HINT, Toast.LENGTH_LONG).show()
+    }
+
     fun addPdfAnnotation(draft: PdfAnnotationDraft) {
         val owner = book ?: return
         val entity = draft.toEntity(owner.id)
@@ -1112,9 +1155,13 @@ private fun PageReaderScreen(
                 else -> false
             }
         }
+        pageActivity?.touchLockGestureHandler = { lockTouchFromGesture() }
     }
     DisposableEffect(Unit) {
-        onDispose { pageActivity?.pageKeyHandler = null }
+        onDispose {
+            pageActivity?.pageKeyHandler = null
+            pageActivity?.touchLockGestureHandler = null
+        }
     }
 
     fun toggleSpeech() {

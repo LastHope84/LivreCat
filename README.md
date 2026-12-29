@@ -42,8 +42,8 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
   and Volume Up, Page Up, Left or Backspace turns back in EPUB, PDF and comics, including Boox
   side buttons and Bluetooth page turners. Disable Touch While Reading ignores every tap, swipe,
   pinch and zoom in the reader so a stray touch cannot turn a page; Back or Esc leaves the book,
-  double-tap the center of the page to unlock touch and bring the controls back, and touch works
-  again in the library.
+  double-tap the center of the page to unlock touch and bring the controls back, and hold the
+  center for 3 seconds to turn touch lock back on. Touch works again in the library.
 - **Highlights** with colours, notes and a place to reopen them; drag to stretch a PDF selection.
 - **Read aloud** through any installed speech engine — Google's, **SherpaTTS**, Piper-based ones —
   with a media notification and page following. Engines that offer languages instead of voices are

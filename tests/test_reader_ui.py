@@ -105,6 +105,30 @@ class ReaderAccessibilityTest(unittest.TestCase):
         self.assertIn('fun unlockTouchFromGesture()', PAGE)
         self.assertIn('chromeVisible = true', PAGE[PAGE.index('fun unlockTouchFromGesture()'):])
 
+    def test_center_hold_enables_touch_lock_in_both_readers(self):
+        escape = (SRC / 'TouchLockEscape.kt').read_text()
+        self.assertIn('const val ENABLE_HOLD_MS = 3000L', escape)
+        self.assertIn('class TouchLockHoldDetector(', escape)
+        self.assertIn('handler.postDelayed(fire, holdMs)', escape)
+        self.assertIn('handler.removeCallbacks(fire)', escape)
+        self.assertIn('MotionEvent.ACTION_POINTER_DOWN', escape)
+        self.assertIn('hypot(event.getX(index) - downX', escape)
+
+        self.assertIn('private fun canLockTouchByGesture(): Boolean', READER)
+        self.assertIn('private fun lockTouchFromGesture()', READER)
+        self.assertIn('override fun dispatchTouchEvent(event: MotionEvent): Boolean', READER)
+        self.assertIn('touchLockHoldDetector.onTouchEvent(', READER)
+        self.assertIn('nav?.clearSelection()', READER[READER.index('private fun lockTouchFromGesture()'):])
+
+        self.assertIn('internal var touchLockGestureHandler: (() -> Unit)? = null', PAGE)
+        self.assertIn('override fun dispatchTouchEvent(event: MotionEvent): Boolean', PAGE)
+        self.assertIn('touchLockHoldDetector.onTouchEvent(', PAGE)
+        self.assertIn('pageActivity?.touchLockGestureHandler = { lockTouchFromGesture() }', PAGE)
+        self.assertIn('fun lockTouchFromGesture()', PAGE)
+        lock = PAGE[PAGE.index('fun lockTouchFromGesture()'):]
+        self.assertIn('touchLocked = true', lock)
+        self.assertIn('selection = null', lock)
+
 
 class ReaderIconTest(unittest.TestCase):
     def test_notification_uses_the_cat_mark(self):
@@ -305,6 +329,7 @@ class GuideMatchesAppTest(unittest.TestCase):
                 self.assertIn('Settings → Reading Accessibility', text)
                 self.assertIn('Back or Esc', text)
                 self.assertIn('double-tap the center', text)
+                self.assertIn('hold the center for 3 seconds', text)
                 self.assertIn('Boox side buttons', text)
                 self.assertIn('Volume Down', text)
                 self.assertIn('Volume Up', text)

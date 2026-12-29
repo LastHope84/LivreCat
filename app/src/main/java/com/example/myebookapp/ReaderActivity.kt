@@ -15,6 +15,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.compose.animation.AnimatedVisibility
@@ -160,6 +161,23 @@ class ReaderActivity : FragmentActivity() {
     private var touchLockView: View? = null
     private var lastTouchLockHintAt: Long = 0L
     private var lastCenterTapAt: Long = 0L
+    private val touchLockHoldDetector by lazy {
+        TouchLockHoldDetector(
+            canStart = { canLockTouchByGesture() },
+            onHold = { lockTouchFromGesture() }
+        )
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val decor = window.decorView
+        touchLockHoldDetector.onTouchEvent(
+            event,
+            decor.width,
+            decor.height,
+            ViewConfiguration.get(this).scaledTouchSlop.toFloat()
+        )
+        return super.dispatchTouchEvent(event)
+    }
 
     private var bookTitle by mutableStateOf("Opening book...")
     private var chapterTitle by mutableStateOf("")
@@ -1710,6 +1728,29 @@ class ReaderActivity : FragmentActivity() {
         ).show()
     }
 
+    private fun canLockTouchByGesture(): Boolean =
+        !settings.touchLocked && !isLoading && errorMessage == null &&
+            !showToc && !showAppearance && !showSearch && dictWord == null &&
+            !showQuotes && !showBookmarks && !showTextFix && !showHealthCheck &&
+            !showChapters && !showStyles && !showSplitBook && pendingQuote == null &&
+            pendingExternalLink == null && !showFinishedCard
+
+    private fun lockTouchFromGesture() {
+        if (!canLockTouchByGesture()) return
+        val updated = settings.copy(touchLocked = true)
+        settings = updated
+        ReaderSettingsStore.save(this, updated)
+        val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
+        runCatching { nav?.clearSelection() }
+        applyTouchLock()
+        applyImmersiveSystemBars()
+        android.widget.Toast.makeText(
+            this,
+            TouchLockEscape.LOCKED_HINT,
+            android.widget.Toast.LENGTH_LONG
+        ).show()
+    }
+
     private fun applyImmersiveSystemBars() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.isAppearanceLightStatusBars = !settings.pageTheme.isDarkChrome
@@ -1823,6 +1864,7 @@ class ReaderActivity : FragmentActivity() {
 
     override fun onPause() {
         super.onPause()
+        touchLockHoldDetector.clear()
         closeReadingSession()
         val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
         val pub = publication
@@ -1926,6 +1968,7 @@ class ReaderActivity : FragmentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        touchLockHoldDetector.clear()
         TtsPlayback.controller = null
         TtsPlayback.state = TtsState.IDLE
         if (TtsPlayback.serviceRunning) TtsService.stop(this)
