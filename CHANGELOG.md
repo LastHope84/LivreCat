@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.13]
+### Fixed
+- **Touch lock escape when no Back button is reachable.** With Disable Touch While Reading on and the system bars hidden, double-tapping the center of the page in the EPUB, PDF or comic reader now unlocks touch and brings the reader controls back, so Back is available again. Back/Esc still leaves the book directly, and the hint, guide and README now mention the double-tap gesture.
+### Tests
+- Guardrails cover the shared center double-tap helper, its wiring in both readers and the updated guide wording; the 505-test Python suite and Android unit tests pass.
+
 ## [2.3.12]
 ### Fixed
 - **Faster backup restore, especially old backups and re-imports.** Restoring now replaces existing app-stored covers and book files in a single write instead of writing temp and then copying them again when the target already exists. The backup archive is read in fewer passes, and old backups that packed orphaned cover files now skip any cover or book file the backup’s library does not reference. The restore dialog reports file and megabyte progress while unpacking.

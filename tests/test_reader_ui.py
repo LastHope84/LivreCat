@@ -82,6 +82,29 @@ class ReaderAccessibilityTest(unittest.TestCase):
         self.assertIn('event.changes.forEach { it.consume() }', overlay)
         self.assertIn('if (readerSettings.touchLocked) {', overlay)
 
+    def test_double_tap_center_unlocks_touch_in_both_readers(self):
+        escape = (SRC / 'TouchLockEscape.kt').read_text()
+        self.assertIn('const val DOUBLE_TAP_WINDOW_MS = 450L', escape)
+        self.assertIn('fun isCenter(x: Float, y: Float, width: Int, height: Int): Boolean', escape)
+        self.assertIn('double-tap the center to unlock', escape)
+        self.assertIn('Touch unlocked.', escape)
+
+        lock = READER[READER.index('touchLockView = View(this).apply'):READER.index('rootLayout.addView(fragmentContainer)')]
+        self.assertIn('TouchLockEscape.isCenter(event.x, event.y, view.width, view.height)', lock)
+        self.assertIn('TouchLockEscape.DOUBLE_TAP_WINDOW_MS', lock)
+        self.assertIn('unlockTouchFromGesture()', lock)
+        self.assertIn('private fun unlockTouchFromGesture()', READER)
+        self.assertIn('touchLocked = false', READER[READER.index('private fun unlockTouchFromGesture()'):])
+        self.assertIn('showControls = true', READER[READER.index('private fun unlockTouchFromGesture()'):])
+
+        overlay = PAGE[PAGE.index('A transparent, last-drawn layer'):]
+        overlay = overlay[:overlay.index('if (showSearch) {')]
+        self.assertIn('TouchLockEscape.isCenter(', overlay)
+        self.assertIn('TouchLockEscape.DOUBLE_TAP_WINDOW_MS', overlay)
+        self.assertIn('unlockTouchFromGesture()', overlay)
+        self.assertIn('fun unlockTouchFromGesture()', PAGE)
+        self.assertIn('chromeVisible = true', PAGE[PAGE.index('fun unlockTouchFromGesture()'):])
+
 
 class ReaderIconTest(unittest.TestCase):
     def test_notification_uses_the_cat_mark(self):
@@ -281,6 +304,7 @@ class GuideMatchesAppTest(unittest.TestCase):
                 self.assertIn('Touch lock (keys only)', text)
                 self.assertIn('Settings → Reading Accessibility', text)
                 self.assertIn('Back or Esc', text)
+                self.assertIn('double-tap the center', text)
                 self.assertIn('Boox side buttons', text)
                 self.assertIn('Volume Down', text)
                 self.assertIn('Volume Up', text)

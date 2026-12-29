@@ -159,6 +159,7 @@ class ReaderActivity : FragmentActivity() {
     private lateinit var warmTintView: View
     private var touchLockView: View? = null
     private var lastTouchLockHintAt: Long = 0L
+    private var lastCenterTapAt: Long = 0L
 
     private var bookTitle by mutableStateOf("Opening book...")
     private var chapterTitle by mutableStateOf("")
@@ -581,7 +582,7 @@ class ReaderActivity : FragmentActivity() {
                                     interactionTick++
                                     android.widget.Toast.makeText(
                                         this@ReaderActivity,
-                                        "Touch locked. Use physical keys to turn pages; Back or Esc leaves the reader.",
+                                        TouchLockEscape.LOCKED_HINT,
                                         android.widget.Toast.LENGTH_LONG
                                     ).show()
                                 }
@@ -813,16 +814,23 @@ class ReaderActivity : FragmentActivity() {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             setBackgroundColor(AndroidColor.TRANSPARENT)
             visibility = if (settings.touchLocked) View.VISIBLE else View.GONE
-            setOnTouchListener { _, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            setOnTouchListener { view, event ->
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
                     val now = SystemClock.uptimeMillis()
-                    if (now - lastTouchLockHintAt > 3000L) {
-                        lastTouchLockHintAt = now
-                        android.widget.Toast.makeText(
-                            this@ReaderActivity,
-                            "Touch is locked. Use physical keys to turn pages; Back or Esc leaves the reader.",
-                            android.widget.Toast.LENGTH_SHORT
-                        ).show()
+                    if (TouchLockEscape.isCenter(event.x, event.y, view.width, view.height)) {
+                        val previous = lastCenterTapAt
+                        if (previous != 0L && now - previous <= TouchLockEscape.DOUBLE_TAP_WINDOW_MS) {
+                            lastCenterTapAt = 0L
+                            unlockTouchFromGesture()
+                        } else {
+                            lastCenterTapAt = now
+                            view.postDelayed({
+                                if (lastCenterTapAt == now) showTouchLockHint()
+                            }, TouchLockEscape.DOUBLE_TAP_WINDOW_MS + 50)
+                        }
+                    } else {
+                        lastCenterTapAt = 0L
+                        showTouchLockHint()
                     }
                 }
                 true
@@ -1669,7 +1677,37 @@ class ReaderActivity : FragmentActivity() {
     private fun applyTouchLock() {
         val locked = settings.touchLocked
         touchLockView?.visibility = if (locked) View.VISIBLE else View.GONE
-        if (locked) showControls = false
+        if (locked) {
+            showControls = false
+            lastCenterTapAt = 0L
+        }
+    }
+
+    private fun showTouchLockHint() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastTouchLockHintAt > 3000L) {
+            lastTouchLockHintAt = now
+            android.widget.Toast.makeText(
+                this,
+                TouchLockEscape.LOCKED_HINT,
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun unlockTouchFromGesture() {
+        val updated = settings.copy(touchLocked = false)
+        settings = updated
+        ReaderSettingsStore.save(this, updated)
+        applyTouchLock()
+        showControls = true
+        interactionTick++
+        applyImmersiveSystemBars()
+        android.widget.Toast.makeText(
+            this,
+            TouchLockEscape.UNLOCKED_MESSAGE,
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
     }
 
     private fun applyImmersiveSystemBars() {

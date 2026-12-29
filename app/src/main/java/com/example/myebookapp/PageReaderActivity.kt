@@ -948,10 +948,27 @@ private fun PageReaderScreen(
             annotationTool = null
             Toast.makeText(
                 context,
-                "Touch locked. Use physical keys to turn pages; Back or Esc leaves the reader.",
+                TouchLockEscape.LOCKED_HINT,
                 Toast.LENGTH_LONG
             ).show()
         }
+    }
+
+    fun showTouchLockHint() {
+        val now = SystemClock.uptimeMillis()
+        if (now - touchLockHintAt[0] > 3000L) {
+            touchLockHintAt[0] = now
+            Toast.makeText(context, TouchLockEscape.LOCKED_HINT, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun unlockTouchFromGesture() {
+        val updated = readerSettings.copy(touchLocked = false)
+        readerSettings = updated
+        ReaderSettingsStore.save(context, updated)
+        chromeVisible = true
+        chromeTick++
+        Toast.makeText(context, TouchLockEscape.UNLOCKED_MESSAGE, Toast.LENGTH_SHORT).show()
     }
 
     fun addPdfAnnotation(draft: PdfAnnotationDraft) {
@@ -1415,23 +1432,35 @@ private fun PageReaderScreen(
         // A transparent, last-drawn layer swallows every touch before the
         // pager, page gestures, zoom, selection, annotations or bars see it.
         if (readerSettings.touchLocked) {
+            val centerTapAt = remember { longArrayOf(0L) }
             Box(
                 Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
+                        val width = size.width.toFloat()
+                        val height = size.height.toFloat()
                         awaitPointerEventScope {
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
                                 event.changes.forEach { it.consume() }
-                                if (event.type == PointerEventType.Press) {
+                                if (event.type == PointerEventType.Release) {
+                                    val change = event.changes.firstOrNull() ?: continue
                                     val now = SystemClock.uptimeMillis()
-                                    if (now - touchLockHintAt[0] > 3000L) {
-                                        touchLockHintAt[0] = now
-                                        Toast.makeText(
-                                            context,
-                                            "Touch is locked. Use physical keys to turn pages; Back or Esc leaves the reader.",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+                                    if (TouchLockEscape.isCenter(change.position.x, change.position.y, width.toInt(), height.toInt())) {
+                                        val previous = centerTapAt[0]
+                                        if (previous != 0L && now - previous <= TouchLockEscape.DOUBLE_TAP_WINDOW_MS) {
+                                            centerTapAt[0] = 0L
+                                            unlockTouchFromGesture()
+                                        } else {
+                                            centerTapAt[0] = now
+                                            scope.launch {
+                                                delay(TouchLockEscape.DOUBLE_TAP_WINDOW_MS + 50)
+                                                if (centerTapAt[0] == now) showTouchLockHint()
+                                            }
+                                        }
+                                    } else {
+                                        centerTapAt[0] = 0L
+                                        showTouchLockHint()
                                     }
                                 }
                             }
