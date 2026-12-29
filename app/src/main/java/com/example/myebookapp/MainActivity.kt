@@ -1554,11 +1554,14 @@ pendingRestoreInfo?.let { info ->
                 closeRestore()
                 if (u != null) {
                     backupBusy = "Restoring library…"
+                    val mainHandler = Handler(Looper.getMainLooper())
                     scp.launch {
                         try {
                             LibraryScanner.stopScan(ctx)
                             val summary = withContext(Dispatchers.IO) {
-                                BackupRestore.restore(ctx, AppDatabase.getInstance(ctx), u)
+                                BackupRestore.restore(ctx, AppDatabase.getInstance(ctx), u) { text ->
+                                    mainHandler.post { backupBusy = text }
+                                }
                             }
                             Toast.makeText(
                                 ctx,

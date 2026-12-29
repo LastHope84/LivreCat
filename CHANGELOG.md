@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.12]
+### Fixed
+- **Faster backup restore, especially old backups and re-imports.** Restoring now replaces existing app-stored covers and book files in a single write instead of writing temp and then copying them again when the target already exists. The backup archive is read in fewer passes, and old backups that packed orphaned cover files now skip any cover or book file the backup’s library does not reference. The restore dialog reports file and megabyte progress while unpacking.
+### Tests
+- Source guardrails cover single-write replacement, skipping unreferenced old-backup covers and restore progress reporting; the 504-test Python suite and Android unit tests pass.
+
 ## [2.3.11]
 ### Added
 - **Touch lock and physical-key page turning.** A new **Disable Touch While Reading** switch in Settings → Reading Accessibility (also in the EPUB Aa panel and as Touch lock (keys only) in the PDF/comic ⋮ menu) makes every reader ignore taps, swipes, pinch, zoom, selection and controls, so a stray touch cannot turn a page. **Physical Keys Turn Pages** now works in EPUB, PDF and comics: Volume Down, Page Down, Right, Space or Enter turns forward, and Volume Up, Page Up, Left or Backspace turns back, including Boox side buttons and Bluetooth page turners. One press turns one page. Touch stays locked only while a book is open: Back or Esc leaves the reader and touch works again in the library; turn the switch off in Settings → Reading Accessibility to restore touch in the reader.

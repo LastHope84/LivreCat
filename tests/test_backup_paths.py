@@ -20,6 +20,21 @@ class BackupPathTest(unittest.TestCase):
         self.assertIn('private const val MARKER = "/files/"', PATHS)
         self.assertIn('rest.startsWith("..")', PATHS)
 
+    def test_reimport_replaces_files_without_a_second_copy(self):
+        self.assertIn('private fun installRestoredFile(temp: File, target: File)', BACKUP)
+        self.assertIn('if (target.exists()) target.delete()', BACKUP)
+        self.assertIn('if (temp.renameTo(target)) return', BACKUP)
+
+    def test_old_backups_skip_unreferenced_covers(self):
+        self.assertIn('private fun referencedTargets(', BACKUP)
+        self.assertIn('val refs = referenced', BACKUP)
+        self.assertIn('target.absolutePath in refs', BACKUP)
+
+    def test_restore_reports_file_progress(self):
+        self.assertIn('onProgress("Restoring files… ${totalBytes / (1024 * 1024)} MB")', BACKUP)
+        self.assertIn('onProgress("Restoring library data…")', BACKUP)
+        self.assertIn('BackupRestore.restore(ctx, AppDatabase.getInstance(ctx), u) { text ->', (SRC / 'MainActivity.kt').read_text())
+
     def test_removed_books_travel_in_the_backup(self):
         self.assertIn('put("removedBooks"', BACKUP)
         self.assertIn('dao.getAllQuotesOnce()', BACKUP)

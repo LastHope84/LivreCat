@@ -152,13 +152,13 @@ object BackupRestore {
     }
 
     suspend fun inspect(context: Context, uri: Uri): BackupInfo = withContext(Dispatchers.IO) {
-        val manifest = JSONObject(String(readEntry(context, uri, "manifest.json")
-            ?: error("This file is not a MyEbookApp backup."), Charsets.UTF_8))
+        val (manifestBytes, libraryBytes) = readManifestAndLibrary(context, uri)
+        val manifest = JSONObject(String(manifestBytes, Charsets.UTF_8))
         if (manifest.optString("format") != FORMAT) error("This file is not a MyEbookApp backup.")
         if (manifest.optInt("schemaVersion", 0) > SCHEMA) {
             error("This backup was made by a newer version of the app.")
         }
-        val library = JSONObject(String(readEntry(context, uri, "library.json")
+        val library = JSONObject(String(libraryBytes
             ?: error("The backup is missing its library data."), Charsets.UTF_8))
         BackupInfo(
             createdAt = manifest.optLong("createdAt", 0L),
@@ -170,7 +170,12 @@ object BackupRestore {
         )
     }
 
-    suspend fun restore(context: Context, db: AppDatabase, uri: Uri): RestoreSummary =
+    suspend fun restore(
+        context: Context,
+        db: AppDatabase,
+        uri: Uri,
+        onProgress: (String) -> Unit = {}
+    ): RestoreSummary =
         withContext(Dispatchers.IO) {
             val manifest = JSONObject(String(readEntry(context, uri, "manifest.json")
                 ?: error("This file is not a MyEbookApp backup."), Charsets.UTF_8))
@@ -178,7 +183,19 @@ object BackupRestore {
             if (manifest.optInt("schemaVersion", 0) > SCHEMA) {
                 error("This backup was made by a newer version of the app.")
             }
-            val library = JSONObject(String(readEntry(context, uri, "library.json")
+
+            // One pass reads the library and preferences and unpacks covers/books.
+            // Re-importing the same backup no longer reopens and re-reads the zip
+            // for each piece, and replacing existing files is a fast rename.
+            onProgress("Restoring files…")
+            val archived = readLibraryAndExtract(
+                context,
+                uri,
+                context.filesDir.path,
+                manifest.optBoolean("includeBooks", false),
+                onProgress
+            )
+            val library = JSONObject(String(archived.library
                 ?: error("The backup is missing its library data."), Charsets.UTF_8))
 
             // A backup from a differently named app carries that package's paths.
@@ -219,9 +236,10 @@ object BackupRestore {
                 .filter { it.bookId in bookIds }
                 .distinctBy { it.id }
 
-            // Files first: if extraction fails, the old library stays intact.
-            val bookFiles = extractFiles(context, uri, manifest.optBoolean("includeBooks", false))
+            // Files were extracted above: if extraction failed, the old library stays intact.
+            val bookFiles = archived.bookFiles
 
+            onProgress("Restoring library data…")
             val dao = db.bookDao()
             db.withTransaction {
                 dao.deleteAllConversionLinks()
@@ -245,7 +263,7 @@ object BackupRestore {
             }
 
             runCatching {
-                readEntry(context, uri, "prefs.json")?.let { applyPrefs(context, JSONObject(String(it, Charsets.UTF_8))) }
+                archived.prefs?.let { applyPrefs(context, JSONObject(String(it, Charsets.UTF_8))) }
             }
 
             // Packs are not restored, only reported: the backup says which were
@@ -563,7 +581,9 @@ object BackupRestore {
         "mp3", "m4a", "ogg", "opus"
     )
 
-    private const val COPY_BUFFER = 64 * 1024
+    private const val COPY_BUFFER = 256 * 1024
+    private const val PROGRESS_BYTES = 8L * 1024 * 1024
+    private const val PROGRESS_FILES = 20
 
     private fun ZipOutputStream.putDir(
         dir: File,
@@ -593,9 +613,37 @@ object BackupRestore {
         return count
     }
 
+    private data class ArchivedRestore(
+        val library: ByteArray?,
+        val prefs: ByteArray?,
+        val bookFiles: Int
+    )
+
+    private fun readManifestAndLibrary(context: Context, uri: Uri): Pair<ByteArray, ByteArray?> {
+        var manifest: ByteArray? = null
+        var library: ByteArray? = null
+        val input = context.contentResolver.openInputStream(uri) ?: error("Could not open the backup file.")
+        input.buffered(COPY_BUFFER).use { buffered ->
+            ZipInputStream(buffered).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null && (manifest == null || library == null)) {
+                    if (!entry.isDirectory) {
+                        when (entry.name) {
+                            "manifest.json" -> manifest = zip.readBytes()
+                            "library.json" -> library = zip.readBytes()
+                        }
+                    }
+                    zip.closeEntry()
+                    entry = zip.nextEntry
+                }
+            }
+        }
+        return (manifest ?: error("This file is not a MyEbookApp backup.")) to library
+    }
+
     private fun readEntry(context: Context, uri: Uri, name: String): ByteArray? {
         val input = context.contentResolver.openInputStream(uri) ?: error("Could not open the backup file.")
-        input.buffered().use { buffered ->
+        input.buffered(COPY_BUFFER).use { buffered ->
             ZipInputStream(buffered).use { zip ->
                 var entry = zip.nextEntry
                 while (entry != null) {
@@ -608,26 +656,83 @@ object BackupRestore {
         return null
     }
 
-    private fun extractFiles(context: Context, uri: Uri, allowBooks: Boolean): Int {
+    private fun referencedTargets(libraryBytes: ByteArray, filesDir: String): Set<String> {
+        val library = JSONObject(String(libraryBytes, Charsets.UTF_8))
+        val array = library.optJSONArray("books") ?: return emptySet()
+        val out = HashSet<String>()
+        for (i in 0 until array.length()) {
+            val book = array.optJSONObject(i) ?: continue
+            book.optStringOrNull("coverPath")
+                ?.let { BackupPaths.rebase(it, filesDir) }?.let { out.add(it) }
+            book.optStringOrNull("exportCoverPath")
+                ?.let { BackupPaths.rebase(it, filesDir) }?.let { out.add(it) }
+            book.optStringOrNull("uriString")
+                ?.let { BackupPaths.rebaseUri(it, filesDir).removePrefix("file://") }?.let { out.add(it) }
+        }
+        return out
+    }
+
+    private fun readLibraryAndExtract(
+        context: Context,
+        uri: Uri,
+        filesDir: String,
+        allowBooks: Boolean,
+        onProgress: (String) -> Unit
+    ): ArchivedRestore {
+        var library: ByteArray? = null
+        var prefs: ByteArray? = null
+        var referenced: Set<String>? = null
         var books = 0
+        var files = 0
+        var totalBytes = 0L
+        var reportedBytes = 0L
+        val buffer = ByteArray(COPY_BUFFER)
         val input = context.contentResolver.openInputStream(uri) ?: error("Could not open the backup file.")
-        input.buffered().use { buffered ->
+        input.buffered(COPY_BUFFER).use { buffered ->
             ZipInputStream(buffered).use { zip ->
                 var entry = zip.nextEntry
                 while (entry != null) {
                     if (!entry.isDirectory) {
-                        val name = entry.name
-                        val allowed = allowBooks || !name.startsWith("books/")
-                        val target = if (allowed) targetFor(context, name) else null
-                        if (target != null) {
-                            target.parentFile?.mkdirs()
-                            val temp = File(target.parentFile, target.name + ".restore_tmp")
-                            temp.outputStream().buffered().use { out -> zip.copyTo(out) }
-                            if (!temp.renameTo(target)) {
-                                temp.copyTo(target, overwrite = true)
-                                temp.delete()
+                        when (entry.name) {
+                            "library.json" -> {
+                                val bytes = zip.readBytes()
+                                library = bytes
+                                // Covers and books come after library.json in our
+                                // archives. Older backups packed orphaned covers;
+                                // skipping anything the library does not point at
+                                // avoids unpacking tens of thousands of dead files.
+                                referenced = runCatching { referencedTargets(bytes, filesDir) }.getOrNull()
                             }
-                            if (name.startsWith("books/")) books++
+                            "prefs.json" -> prefs = zip.readBytes()
+                            else -> {
+                                val name = entry.name
+                                val allowed = allowBooks || !name.startsWith("books/")
+                                val target = if (allowed) targetFor(context, name) else null
+                                val refs = referenced
+                                val keep = target != null && (refs == null || target.absolutePath in refs)
+                                if (target != null && keep) {
+                                    target.parentFile?.mkdirs()
+                                    val temp = File(target.parentFile, target.name + ".restore_tmp")
+                                    temp.outputStream().buffered(COPY_BUFFER).use { out ->
+                                        while (true) {
+                                            val read = zip.read(buffer)
+                                            if (read <= 0) break
+                                            out.write(buffer, 0, read)
+                                            totalBytes += read
+                                            if (totalBytes - reportedBytes >= PROGRESS_BYTES) {
+                                                reportedBytes = totalBytes
+                                                onProgress("Restoring files… ${totalBytes / (1024 * 1024)} MB")
+                                            }
+                                        }
+                                    }
+                                    installRestoredFile(temp, target)
+                                    files++
+                                    if (name.startsWith("books/")) books++
+                                    if (files % PROGRESS_FILES == 0) {
+                                        onProgress("Restoring files… $files files")
+                                    }
+                                }
+                            }
                         }
                     }
                     zip.closeEntry()
@@ -635,7 +740,21 @@ object BackupRestore {
                 }
             }
         }
-        return books
+        return ArchivedRestore(library, prefs, books)
+    }
+
+    private fun installRestoredFile(temp: File, target: File) {
+        // On Android, renameTo can refuse to overwrite an existing target, which
+        // used to force a full second copy of every restored book on re-import.
+        // Removing the old file first keeps repeated restores to one write.
+        if (target.exists()) target.delete()
+        if (temp.renameTo(target)) return
+        temp.inputStream().buffered(COPY_BUFFER).use { input ->
+            target.outputStream().buffered(COPY_BUFFER).use { out ->
+                input.copyTo(out, COPY_BUFFER)
+            }
+        }
+        temp.delete()
     }
 
     private fun targetFor(context: Context, name: String): File? {
