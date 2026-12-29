@@ -100,6 +100,7 @@ data class ReaderSettings(
     val brightness: Float = -1f,
     val warmTint: Float = 0f,
     val volumeKeysTurnPages: Boolean = true,
+    val touchLocked: Boolean = false,
     val orientation: ReaderOrientationMode = ReaderOrientationMode.AUTO,
     val immersiveMode: Boolean = false,
     val keepScreenAwake: Boolean = true
@@ -165,6 +166,7 @@ object ReaderSettingsStore {
             brightness = p.getFloat("brightness", -1f),
             warmTint = p.getFloat("warmTint", 0f),
             volumeKeysTurnPages = p.getBoolean("volumeKeysTurnPages", true),
+            touchLocked = p.getBoolean("touchLocked", false),
             orientation = orientation,
             immersiveMode = p.getBoolean("immersiveMode", false),
             keepScreenAwake = p.getBoolean("keepScreenAwake", true)
@@ -185,6 +187,7 @@ object ReaderSettingsStore {
             .putFloat("brightness", s.brightness)
             .putFloat("warmTint", s.warmTint)
             .putBoolean("volumeKeysTurnPages", s.volumeKeysTurnPages)
+            .putBoolean("touchLocked", s.touchLocked)
             .putBoolean("immersiveMode", s.immersiveMode)
             .putBoolean("keepScreenAwake", s.keepScreenAwake)
             .apply()
@@ -687,9 +690,18 @@ fun AppearanceBottomSheet(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-            ToggleRow("Volume Keys Turn Pages", settings.volumeKeysTurnPages) {
+            ToggleRow("Physical Keys Turn Pages", settings.volumeKeysTurnPages) {
                 onUpdate(settings.copy(volumeKeysTurnPages = it))
             }
+            ToggleRow("Disable Touch While Reading", settings.touchLocked) {
+                onUpdate(settings.copy(touchLocked = it))
+            }
+            Text(
+                "Turns off every tap and swipe in the reader so a stray touch cannot turn a page. Physical keys turn pages instead; Back or Esc leaves the reader. Switch touch back on in Settings → Reading Accessibility.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
             ToggleRow("Vertical Scroll Mode", settings.scrollMode) {
                 onUpdate(settings.copy(scrollMode = it))
             }

@@ -74,6 +74,7 @@ fun AppSettingsBottomSheet(
     var translationEnabled by remember { mutableStateOf(ThemePrefs.isOfflineTranslationEnabled(context)) }
     var autoScan by remember { mutableStateOf(ThemePrefs.isAutoScanOnOpen(context)) }
     var autoOpen by remember { mutableStateOf(autoOpenLastBook) }
+    var readerSettings by remember { mutableStateOf(ReaderSettingsStore.load(context)) }
     // null is the everyday sheet; "features" is everything that is not the basic reader.
     var openSection by rememberSaveable { mutableStateOf<String?>(null) }
     // Hoisted above the main/submenu branches: each branch owns its own scroll,
@@ -584,6 +585,56 @@ fun AppSettingsBottomSheet(
                                     onCheckedChange = {
                                         ThemePrefs.saveAutoScanOnOpen(context, it)
                                         autoScan = it
+                                    }
+                                )
+                            }
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                            SectionLabel("Reading Accessibility")
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Disable Touch While Reading", style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        "Reader ignores taps and swipes; physical keys turn pages. Back or Esc leaves the reader; touch works again in the library.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = readerSettings.touchLocked,
+                                    onCheckedChange = { enabled ->
+                                        val updated = readerSettings.copy(touchLocked = enabled)
+                                        readerSettings = updated
+                                        ReaderSettingsStore.save(context, updated)
+                                    }
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Physical Keys Turn Pages", style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        "Volume Down, Page Down, Right, Space or Enter goes forward; Volume Up, Page Up, Left or Backspace goes back. Works in EPUB, PDF and comics.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = readerSettings.volumeKeysTurnPages,
+                                    onCheckedChange = { enabled ->
+                                        val updated = readerSettings.copy(volumeKeysTurnPages = enabled)
+                                        readerSettings = updated
+                                        ReaderSettingsStore.save(context, updated)
                                     }
                                 )
                             }

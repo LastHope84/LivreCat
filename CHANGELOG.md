@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.11]
+### Added
+- **Touch lock and physical-key page turning.** A new **Disable Touch While Reading** switch in Settings → Reading Accessibility (also in the EPUB Aa panel and as Touch lock (keys only) in the PDF/comic ⋮ menu) makes every reader ignore taps, swipes, pinch, zoom, selection and controls, so a stray touch cannot turn a page. **Physical Keys Turn Pages** now works in EPUB, PDF and comics: Volume Down, Page Down, Right, Space or Enter turns forward, and Volume Up, Page Up, Left or Backspace turns back, including Boox side buttons and Bluetooth page turners. One press turns one page. Touch stays locked only while a book is open: Back or Esc leaves the reader and touch works again in the library; turn the switch off in Settings → Reading Accessibility to restore touch in the reader.
+### Tests
+- Python guardrails cover the new settings, the touch-blocking overlays, key mapping and page-turn wiring in both readers, plus the updated guide wording; the Python suite passes.
+
 ## [2.3.10]
 ### Changed
 - **Share shelf as a ZIP archive.** The top-bar Share shelf action now packs every book on the shelf into one ZIP named after the shelf (for example "Sci-Fi.zip") instead of attaching separate files, after confirming the shelf name, archive name and book count. Edited EPUBs and annotated PDFs are included as corrected copies; originals stay untouched.

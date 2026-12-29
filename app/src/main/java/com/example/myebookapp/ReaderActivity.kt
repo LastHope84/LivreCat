@@ -7,11 +7,13 @@ import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.ActionMode
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -155,6 +157,8 @@ class ReaderActivity : FragmentActivity() {
 
     private lateinit var rootLayout: FrameLayout
     private lateinit var warmTintView: View
+    private var touchLockView: View? = null
+    private var lastTouchLockHintAt: Long = 0L
 
     private var bookTitle by mutableStateOf("Opening book...")
     private var chapterTitle by mutableStateOf("")
@@ -564,10 +568,23 @@ class ReaderActivity : FragmentActivity() {
                         AppearanceBottomSheet(
                             settings = settings,
                             onUpdate = { updated ->
+                                val locking = updated.touchLocked && !settings.touchLocked
                                 val reload = updated.isAppearanceChange(settings)
                                 settings = updated
                                 ReaderSettingsStore.save(this@ReaderActivity, updated)
                                 applyAllSettings(reloadPage = reload)
+                                if (locking) {
+                                    // Close the sheet and bars now: the lock
+                                    // overlay would otherwise sit over them.
+                                    showAppearance = false
+                                    showControls = false
+                                    interactionTick++
+                                    android.widget.Toast.makeText(
+                                        this@ReaderActivity,
+                                        "Touch locked. Use physical keys to turn pages; Back or Esc leaves the reader.",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }
                             },
                             onDismiss = {
                                 showAppearance = false
@@ -783,11 +800,40 @@ class ReaderActivity : FragmentActivity() {
                 }
             }
         }
+        touchLockView = View(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            // A transparent, last-added view swallows every touch before
+            // Readium, the bookmark ribbon or the controls can see it. Keys go
+            // through the Activity, so physical page turners keep working.
+            isClickable = true
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            setBackgroundColor(AndroidColor.TRANSPARENT)
+            visibility = if (settings.touchLocked) View.VISIBLE else View.GONE
+            setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastTouchLockHintAt > 3000L) {
+                        lastTouchLockHintAt = now
+                        android.widget.Toast.makeText(
+                            this@ReaderActivity,
+                            "Touch is locked. Use physical keys to turn pages; Back or Esc leaves the reader.",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+                true
+            }
+        }
         rootLayout.addView(fragmentContainer)
         rootLayout.addView(warmTintView)
         rootLayout.addView(topOverlay)
         rootLayout.addView(bottomOverlay)
         rootLayout.addView(bookmarkCorner)
+        rootLayout.addView(touchLockView)
         setContentView(rootLayout)
 
         applyWindowSettings()
@@ -1616,7 +1662,14 @@ class ReaderActivity : FragmentActivity() {
         }
 
         requestedOrientation = settings.orientation.androidMode
+        applyTouchLock()
         applyImmersiveSystemBars()
+    }
+
+    private fun applyTouchLock() {
+        val locked = settings.touchLocked
+        touchLockView?.visibility = if (locked) View.VISIBLE else View.GONE
+        if (locked) showControls = false
     }
 
     private fun applyImmersiveSystemBars() {
@@ -1634,36 +1687,43 @@ class ReaderActivity : FragmentActivity() {
         }
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        val anySheet = showToc || showAppearance || showSearch || dictWord != null
-        // While read-aloud is active the keys must change the volume, not the page.
-        if (settings.volumeKeysTurnPages && !anySheet && !isLoading && ttsState == TtsState.IDLE) {
-            val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
-            val animate = settings.pageTheme != ReaderPageTheme.EINK
-            when (keyCode) {
-                KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                    nav?.goForward(animated = animate)
-                    if (showControls) showControls = false
-                    return true
-                }
-                KeyEvent.KEYCODE_VOLUME_UP -> {
-                    nav?.goBackward(animated = animate)
-                    if (showControls) showControls = false
-                    return true
-                }
-            }
-        }
-        return super.onKeyDown(keyCode, event)
-    }
-
-    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
-        val anySheet = showToc || showAppearance || showSearch || dictWord != null
-        if (settings.volumeKeysTurnPages && !anySheet && !isLoading && ttsState == TtsState.IDLE &&
-            (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP)
-        ) {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Intercept before the Readium WebView can turn an arrow, Page Down or
+        // Space into its own scrolling: a Boox side button or page-turner often
+        // sends exactly those keys.
+        if (settings.touchLocked && event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            if (event.action == KeyEvent.ACTION_DOWN) finish()
             return true
         }
-        return super.onKeyUp(keyCode, event)
+        if (handlePageKey(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun handlePageKey(event: KeyEvent): Boolean {
+        val anySheet = showToc || showAppearance || showSearch || dictWord != null ||
+            showQuotes || showBookmarks || pendingExternalLink != null || showTextFix ||
+            showHealthCheck || showChapters || showStyles || showSplitBook ||
+            pendingQuote != null || showFinishedCard
+        // While read-aloud is active the keys must change the volume, not the page.
+        if (settings.volumeKeysTurnPages && !anySheet && !isLoading && ttsState == TtsState.IDLE) {
+            if (PageKeys.isPageTurn(event.keyCode)) {
+                // One press, one page: holding a key must not run through a
+                // chapter and overshoot the place the reader wanted. Key-up
+                // is consumed too so it cannot become a click elsewhere.
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    val nav = supportFragmentManager.findFragmentByTag(NAV_TAG) as? EpubNavigatorFragment
+                    val animate = settings.pageTheme != ReaderPageTheme.EINK
+                    if (PageKeys.isForward(event.keyCode)) {
+                        nav?.goForward(animated = animate)
+                    } else {
+                        nav?.goBackward(animated = animate)
+                    }
+                    if (showControls) showControls = false
+                }
+                return true
+            }
+        }
+        return false
     }
 
     private fun openExternalLink(url: String) {

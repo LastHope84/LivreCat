@@ -15,8 +15,72 @@ NOTIFICATION_ICON = (RES / 'ic_stat_tts.xml').read_text()
 
 class ReaderKeyTest(unittest.TestCase):
     def test_volume_keys_defer_to_volume_during_read_aloud(self):
-        self.assertGreaterEqual(READER.count('ttsState == TtsState.IDLE'), 2)
         self.assertIn('if (settings.volumeKeysTurnPages && !anySheet && !isLoading && ttsState == TtsState.IDLE)', READER)
+        self.assertIn('override fun dispatchKeyEvent(event: KeyEvent): Boolean', READER)
+        self.assertIn('if (handlePageKey(event)) return true', READER)
+        self.assertIn('if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)', READER)
+
+
+class ReaderAccessibilityTest(unittest.TestCase):
+    """Touch lock and physical keys for readers used without a touchscreen."""
+
+    SETTINGS = (SRC / 'AppSettingsSheet.kt').read_text()
+    KEYS = (SRC / 'PageKeys.kt').read_text()
+
+    def test_settings_persist_touch_lock(self):
+        self.assertIn('val touchLocked: Boolean = false', OVERLAYS)
+        self.assertIn('touchLocked = p.getBoolean("touchLocked", false)', OVERLAYS)
+        self.assertIn('.putBoolean("touchLocked", s.touchLocked)', OVERLAYS)
+        self.assertIn('ToggleRow("Disable Touch While Reading", settings.touchLocked)', OVERLAYS)
+        self.assertIn('ToggleRow("Physical Keys Turn Pages", settings.volumeKeysTurnPages)', OVERLAYS)
+
+    def test_library_settings_has_reading_accessibility(self):
+        self.assertIn('SectionLabel("Reading Accessibility")', self.SETTINGS)
+        self.assertIn('Text("Disable Touch While Reading"', self.SETTINGS)
+        self.assertIn('Text("Physical Keys Turn Pages"', self.SETTINGS)
+        self.assertIn('ReaderSettingsStore.save(context, updated)', self.SETTINGS)
+
+    def test_page_keys_cover_volume_keyboard_and_page_turners(self):
+        for code in (
+            'KEYCODE_VOLUME_DOWN', 'KEYCODE_PAGE_DOWN', 'KEYCODE_DPAD_RIGHT',
+            'KEYCODE_SPACE', 'KEYCODE_ENTER', 'KEYCODE_VOLUME_UP',
+            'KEYCODE_PAGE_UP', 'KEYCODE_DPAD_LEFT', 'KEYCODE_BACKSPACE',
+        ):
+            self.assertIn(code, self.KEYS)
+        self.assertIn('fun isForward', self.KEYS)
+        self.assertIn('fun isBackward', self.KEYS)
+        self.assertIn('fun isPageTurn', self.KEYS)
+
+    def test_epub_touch_lock_swallows_touches_and_keeps_physical_keys(self):
+        self.assertIn('rootLayout.addView(touchLockView)', READER)
+        self.assertLess(
+            READER.index('rootLayout.addView(bookmarkCorner)'),
+            READER.index('rootLayout.addView(touchLockView)')
+        )
+        lock = READER[READER.index('touchLockView = View(this).apply'):READER.index('rootLayout.addView(fragmentContainer)')]
+        self.assertIn('setOnTouchListener', lock)
+        self.assertIn('true', lock)
+        self.assertIn('private fun applyTouchLock()', READER)
+        self.assertIn('touchLockView?.visibility = if (locked) View.VISIBLE else View.GONE', READER)
+        self.assertIn('if (PageKeys.isPageTurn(event.keyCode))', READER)
+        self.assertIn('if (settings.touchLocked && event.keyCode == KeyEvent.KEYCODE_ESCAPE)', READER)
+        self.assertIn('val locking = updated.touchLocked && !settings.touchLocked', READER)
+
+    def test_pdf_and_comic_touch_lock_and_physical_keys(self):
+        self.assertIn('internal var pageKeyHandler: ((Int, KeyEvent) -> Boolean)? = null', PAGE)
+        self.assertIn('override fun dispatchKeyEvent(event: KeyEvent): Boolean', PAGE)
+        self.assertIn('PageKeys.isPageTurn(event.keyCode)', PAGE)
+        self.assertIn('PageKeys.isForward(keyCode)', PAGE)
+        self.assertIn('var readerSettings by remember { mutableStateOf(ReaderSettingsStore.load(context)) }', PAGE)
+        self.assertIn('!readerSettings.touchLocked', PAGE)
+        self.assertIn('Touch lock (keys only)', PAGE)
+        self.assertIn('onToggleTouchLock', PAGE)
+        self.assertIn('fun toggleTouchLock()', PAGE)
+        overlay = PAGE[PAGE.index('A transparent, last-drawn layer'):]
+        overlay = overlay[:overlay.index('if (showSearch) {')]
+        self.assertIn('awaitPointerEvent(PointerEventPass.Initial)', overlay)
+        self.assertIn('event.changes.forEach { it.consume() }', overlay)
+        self.assertIn('if (readerSettings.touchLocked) {', overlay)
 
 
 class ReaderIconTest(unittest.TestCase):
@@ -207,6 +271,19 @@ class GuideMatchesAppTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn("reader's ⋮ menu also has Share", text)
                 self.assertIn('offers Share after it fixes dead spine links', text)
+
+    def test_both_guides_describe_touch_lock_and_physical_keys(self):
+        for name, text in (('guide', self.GUIDE), ('in-app', self.IN_APP)):
+            with self.subTest(name):
+                self.assertIn('Reading accessibility', text)
+                self.assertIn('Disable Touch While Reading', text)
+                self.assertIn('Physical Keys Turn Pages', text)
+                self.assertIn('Touch lock (keys only)', text)
+                self.assertIn('Settings → Reading Accessibility', text)
+                self.assertIn('Back or Esc', text)
+                self.assertIn('Boox side buttons', text)
+                self.assertIn('Volume Down', text)
+                self.assertIn('Volume Up', text)
 
 
 class SortMenuTest(unittest.TestCase):

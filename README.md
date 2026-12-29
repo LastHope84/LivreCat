@@ -38,6 +38,11 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
   the shared, Kindle or LocalSend copy without touching the original PDF.
 - **CBZ and CBR comics**: swiping, tap zones, pinch and double-tap zoom, a page slider and a
   remembered right-to-left mode for manga.
+- **Physical keys and touch lock**: Volume Down, Page Down, Right, Space or Enter turns forward
+  and Volume Up, Page Up, Left or Backspace turns back in EPUB, PDF and comics, including Boox
+  side buttons and Bluetooth page turners. Disable Touch While Reading ignores every tap, swipe,
+  pinch and zoom in the reader so a stray touch cannot turn a page; Back or Esc leaves the book,
+  and touch works again in the library.
 - **Highlights** with colours, notes and a place to reopen them; drag to stretch a PDF selection.
 - **Read aloud** through any installed speech engine — Google's, **SherpaTTS**, Piper-based ones —
   with a media notification and page following. Engines that offer languages instead of voices are

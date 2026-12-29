@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -88,6 +89,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -173,6 +175,24 @@ class PageReaderActivity : FragmentActivity() {
     private var currentPage = 0
     private var lastSavedPage = -1
     private val dao by lazy { AppDatabase.getInstance(this).bookDao() }
+
+    /** Set by the composable so hardware keys reach the current pager state. */
+    internal var pageKeyHandler: ((Int, KeyEvent) -> Boolean)? = null
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // With touch locked there is no on-screen UI to close, so Esc/Back
+        // must be the physical way out of the reader. Touch works again in
+        // the library, where Reading Accessibility can switch the lock off.
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && ReaderSettingsStore.load(this).touchLocked) {
+            if (event.action == KeyEvent.ACTION_DOWN) finish()
+            return true
+        }
+        val handler = pageKeyHandler
+        if (handler != null && PageKeys.isPageTurn(event.keyCode) && handler(event.keyCode, event)) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -683,8 +703,10 @@ private fun PageReaderScreen(
     val activity = context.findFragmentActivity()
     val scope = rememberCoroutineScope()
     val view = LocalView.current
+    var readerSettings by remember { mutableStateOf(ReaderSettingsStore.load(context)) }
+    val touchLockHintAt = remember { longArrayOf(0L) }
     var rtl by remember { mutableStateOf(initialRtl) }
-    var chromeVisible by remember { mutableStateOf(true) }
+    var chromeVisible by remember { mutableStateOf(!readerSettings.touchLocked) }
     // Any interaction restarts the clock, so the bars leave when reading resumes.
     var chromeTick by remember { mutableIntStateOf(0) }
     // While the slider is being dragged the controls must stay: the drag is
@@ -916,6 +938,22 @@ private fun PageReaderScreen(
         }
     }
 
+    fun toggleTouchLock() {
+        val updated = readerSettings.copy(touchLocked = !readerSettings.touchLocked)
+        readerSettings = updated
+        ReaderSettingsStore.save(context, updated)
+        if (updated.touchLocked) {
+            chromeVisible = false
+            selection = null
+            annotationTool = null
+            Toast.makeText(
+                context,
+                "Touch locked. Use physical keys to turn pages; Back or Esc leaves the reader.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     fun addPdfAnnotation(draft: PdfAnnotationDraft) {
         val owner = book ?: return
         val entity = draft.toEntity(owner.id)
@@ -1035,6 +1073,33 @@ private fun PageReaderScreen(
     fun next() = turn(if (rtl) -1 else 1)
     fun previous() = turn(if (rtl) 1 else -1)
 
+    val anySheet = showSearch || showPagePicker || showQuotes || showBookmarks ||
+        dictWord != null || pendingQuote != null || pendingText != null ||
+        selection != null || annotationTool != null
+    val canTurnWithKeys = readerSettings.volumeKeysTurnPages && !anySheet &&
+        speechState == TtsState.IDLE
+    val pageActivity = activity as? PageReaderActivity
+    // Hardware page keys belong to the Activity before Compose focuses a
+    // control, so route them to the pager's own next/previous actions.
+    SideEffect {
+        pageActivity?.pageKeyHandler = { keyCode, event ->
+            when {
+                !canTurnWithKeys || !PageKeys.isPageTurn(keyCode) -> false
+                event.action == KeyEvent.ACTION_UP -> true
+                event.action == KeyEvent.ACTION_DOWN -> {
+                    if (event.repeatCount == 0) {
+                        if (PageKeys.isForward(keyCode)) next() else previous()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { pageActivity?.pageKeyHandler = null }
+    }
+
     fun toggleSpeech() {
         when (speechState) {
             TtsState.PLAYING -> speech.pause()
@@ -1093,7 +1158,7 @@ private fun PageReaderScreen(
         HorizontalPager(
             state = pagerState,
             reverseLayout = rtl,
-            userScrollEnabled = !zoomed && annotationTool == null,
+            userScrollEnabled = !zoomed && annotationTool == null && !readerSettings.touchLocked,
             beyondViewportPageCount = 1,
             modifier = Modifier.fillMaxSize()
         ) { spread ->
@@ -1168,6 +1233,8 @@ private fun PageReaderScreen(
                 onOpenBookmarks = if (book != null) ({ showBookmarks = true }) else null,
                 annotationMode = annotationTool != null,
                 onToggleAnnotation = if (book != null) ({ toggleAnnotationMode() }) else null,
+                touchLocked = readerSettings.touchLocked,
+                onToggleTouchLock = { toggleTouchLock() },
                 onShare = book?.let { shareBook ->
                     {
                         scope.launch {
@@ -1343,6 +1410,34 @@ private fun PageReaderScreen(
                     onDismiss = { selection = null }
                 )
             }
+        }
+
+        // A transparent, last-drawn layer swallows every touch before the
+        // pager, page gestures, zoom, selection, annotations or bars see it.
+        if (readerSettings.touchLocked) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                event.changes.forEach { it.consume() }
+                                if (event.type == PointerEventType.Press) {
+                                    val now = SystemClock.uptimeMillis()
+                                    if (now - touchLockHintAt[0] > 3000L) {
+                                        touchLockHintAt[0] = now
+                                        Toast.makeText(
+                                            context,
+                                            "Touch is locked. Use physical keys to turn pages; Back or Esc leaves the reader.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
+                        }
+                    }
+            )
         }
     }
 
@@ -1723,6 +1818,8 @@ private fun ReaderTopBar(
     onShare: (() -> Unit)? = null,
     annotationMode: Boolean = false,
     onToggleAnnotation: (() -> Unit)? = null,
+    touchLocked: Boolean = false,
+    onToggleTouchLock: (() -> Unit)? = null,
     twoPage: Boolean = false,
     onToggleTwoPage: (() -> Unit)? = null,
     doubleTapZoom: Boolean = false,
@@ -1765,7 +1862,7 @@ private fun ReaderTopBar(
                 )
             }
         }
-        if (onOpenQuotes != null || onOpenBookmarks != null || onShare != null || onToggleTwoPage != null) {
+        if (onOpenQuotes != null || onOpenBookmarks != null || onShare != null || onToggleTwoPage != null || onToggleTouchLock != null) {
             Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = Color.White)
@@ -1805,6 +1902,14 @@ private fun ReaderTopBar(
                             text = { Text("Double-tap zoom") },
                             trailingIcon = { if (doubleTapZoom) Text("✓", color = MaterialTheme.colorScheme.primary) },
                             onClick = { menuOpen = false; onToggleDoubleTapZoom() }
+                        )
+                    }
+                    if (onToggleTouchLock != null) {
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Touch lock (keys only)") },
+                            trailingIcon = { if (touchLocked) Text("✓", color = MaterialTheme.colorScheme.primary) },
+                            onClick = { menuOpen = false; onToggleTouchLock() }
                         )
                     }
                     if (onRotate != null) {
