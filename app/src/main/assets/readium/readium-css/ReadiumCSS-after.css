@@ -35,7 +35,7 @@
 :root[style*=readium-advanced-on][style*="--USER__fontSize"] ul:not(#_livrecat_):not(#_livrecat_) {
   font-size: 1rem !important;
 }
-:root[style*="--USER__pageMargins"] body:not(#_livrecat_):not(#_livrecat_) {
+:root[style*=readium-advanced-on][style*="--USER__pageMargins"] body:not(#_livrecat_):not(#_livrecat_) {
   margin: 0 auto !important;
   padding: 0 calc(var(--RS__pageGutter) * var(--USER__pageMargins)) !important;
 }

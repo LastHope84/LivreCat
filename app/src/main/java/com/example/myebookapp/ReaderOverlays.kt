@@ -94,6 +94,7 @@ data class ReaderSettings(
     val fontSize: Double = 1.0,
     val lineHeight: Double = 1.4,
     val pageMargins: Double = 1.0,
+    val originalBookStyle: Boolean = false,
     val scrollMode: Boolean = false,
     val twoPage: Boolean = false,
     val showMiniFooter: Boolean = true,
@@ -106,6 +107,7 @@ data class ReaderSettings(
     val keepScreenAwake: Boolean = true
 ) {
     fun toEpubPreferences(): EpubPreferences {
+        val original = originalBookStyle
         val rTheme = when (pageTheme) {
             ReaderPageTheme.LIGHT, ReaderPageTheme.EINK -> Theme.LIGHT
             ReaderPageTheme.SEPIA -> Theme.SEPIA
@@ -125,23 +127,25 @@ data class ReaderSettings(
             theme = rTheme,
             backgroundColor = customBg,
             textColor = customText,
-            fontFamily = font.family,
-            fontSize = fontSize,
-            // Every layout option is sent, even when it is still at its
+            // Original Book Style leaves the publisher's typeface and
+            // spacing alone: every typography preference is unset and
+            // publisherStyles stays true, which switches Readium's advanced
+            // overrides (and the app's last-loaded stylesheet rules) off.
+            // In Custom Style every layout option is sent, even at its
             // default: leaving line height unset let an EPUB's own spacing
             // become the reader's starting point, so moving the slider to 1
-            // could still show the book's 2. Publisher styles stay enabled for
-            // what the controls do not manage, while Readium's advanced mode
-            // makes these values override the book's built-in typography.
-            lineHeight = lineHeight,
-            pageMargins = pageMargins,
+            // could still show the book's 2.
+            fontFamily = if (original) null else font.family,
+            fontSize = if (original) null else fontSize,
+            lineHeight = if (original) null else lineHeight,
+            pageMargins = if (original) null else pageMargins,
             scroll = scrollMode,
             // Readium draws the two columns itself; it ignores this while scrolling.
             // Turning it off has to say "one column, decide for yourself" out
             // loud: preferences are merged, so leaving it unset would keep the
             // two columns the reader had already asked for.
             columnCount = if (twoPage) ColumnCount.TWO else ColumnCount.AUTO,
-            publisherStyles = false
+            publisherStyles = original
         )
     }
 }
@@ -165,6 +169,7 @@ object ReaderSettingsStore {
             fontSize = p.getFloat("fontSize", BookHistoryStore.getReaderFontSize(context).toFloat()).toDouble(),
             lineHeight = p.getFloat("lineHeight", 1.4f).toDouble(),
             pageMargins = p.getFloat("pageMargins", 1.0f).toDouble(),
+            originalBookStyle = p.getBoolean("originalBookStyle", false),
             scrollMode = p.getBoolean("scrollMode", false),
             twoPage = twoPage,
             showMiniFooter = p.getBoolean("showMiniFooter", true),
@@ -186,6 +191,7 @@ object ReaderSettingsStore {
             .putFloat("fontSize", s.fontSize.toFloat())
             .putFloat("lineHeight", s.lineHeight.toFloat())
             .putFloat("pageMargins", s.pageMargins.toFloat())
+            .putBoolean("originalBookStyle", s.originalBookStyle)
             .putBoolean("scrollMode", s.scrollMode)
             .putBoolean("twoPage", s.twoPage)
             .putBoolean("showMiniFooter", s.showMiniFooter)
@@ -574,7 +580,20 @@ fun AppearanceBottomSheet(
             Text("Reading Appearance", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.height(12.dp))
             AppearancePreview(settings)
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            ToggleRow("Keep Original Book Style", settings.originalBookStyle) {
+                onUpdate(settings.copy(originalBookStyle = it))
+            }
+            Text(
+                if (settings.originalBookStyle)
+                    "Uses the publisher's own typeface, text size, spacing and margins. Turn off to use the controls below."
+                else "Uses your typeface, text size, line spacing and page margins below instead of the book's own settings.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text("Page Theme", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(8.dp))
@@ -613,7 +632,8 @@ fun AppearanceBottomSheet(
                     FilterChip(
                         selected = settings.font == option,
                         onClick = { onUpdate(settings.copy(font = option)) },
-                        label = { Text(option.label) }
+                        label = { Text(option.label) },
+                        enabled = !settings.originalBookStyle
                     )
                 }
             }
@@ -647,7 +667,8 @@ fun AppearanceBottomSheet(
                 value = settings.fontSize.toFloat(),
                 onValueChange = { onUpdate(settings.copy(fontSize = it.toDouble())) },
                 valueRange = 0.7f..2.2f,
-                steps = 14
+                steps = 14,
+                enabled = !settings.originalBookStyle
             )
 
             SliderHeader("Line Spacing", "${String.format("%.1f", settings.lineHeight)}x")
@@ -655,7 +676,8 @@ fun AppearanceBottomSheet(
                 value = settings.lineHeight.toFloat(),
                 onValueChange = { onUpdate(settings.copy(lineHeight = it.toDouble())) },
                 valueRange = 1.0f..2.2f,
-                steps = 11
+                steps = 11,
+                enabled = !settings.originalBookStyle
             )
 
             SliderHeader("Page Margins", "${String.format("%.1f", settings.pageMargins)}x")
@@ -663,7 +685,8 @@ fun AppearanceBottomSheet(
                 value = settings.pageMargins.toFloat(),
                 onValueChange = { onUpdate(settings.copy(pageMargins = it.toDouble())) },
                 valueRange = 0.5f..2.0f,
-                steps = 5
+                steps = 5,
+                enabled = !settings.originalBookStyle
             )
 
             Row(

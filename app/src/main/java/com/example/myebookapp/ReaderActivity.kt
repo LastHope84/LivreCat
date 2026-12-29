@@ -1683,8 +1683,8 @@ class ReaderActivity : FragmentActivity() {
     private fun ReaderSettings.isAppearanceChange(other: ReaderSettings): Boolean =
         pageTheme != other.pageTheme || font != other.font ||
             fontSize != other.fontSize || lineHeight != other.lineHeight ||
-            pageMargins != other.pageMargins || scrollMode != other.scrollMode ||
-            twoPage != other.twoPage
+            pageMargins != other.pageMargins || originalBookStyle != other.originalBookStyle ||
+            scrollMode != other.scrollMode || twoPage != other.twoPage
 
     private fun applyWindowSettings() {
         // The window is painted underneath everything, warm tint included, so

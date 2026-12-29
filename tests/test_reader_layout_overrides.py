@@ -35,22 +35,40 @@ def preferences_body():
 
 
 class PreferencesTest(unittest.TestCase):
-    def test_layout_options_are_always_sent(self):
+    def test_custom_style_always_sends_layout_options(self):
         body = preferences_body()
-        for line in ('fontSize = fontSize,', 'lineHeight = lineHeight,',
-                     'pageMargins = pageMargins,', 'publisherStyles = false'):
+        self.assertIn('val original = originalBookStyle', body)
+        for line in ('fontSize = if (original) null else fontSize,',
+                     'lineHeight = if (original) null else lineHeight,',
+                     'pageMargins = if (original) null else pageMargins,',
+                     'publisherStyles = original'):
             self.assertIn(line, body)
 
-    def test_no_conditional_typography_escape(self):
+    def test_original_style_unsets_app_typography(self):
         body = preferences_body()
+        self.assertIn('fontFamily = if (original) null else font.family,', body)
+        # publisherStyles = true (original) turns Readium's advanced mode off,
+        # which also switches off the app's stylesheet overrides.
+        self.assertIn('publisherStyles = original', body)
         self.assertNotIn('customTypography', body)
-        self.assertNotIn('lineHeight = if (', body)
-        self.assertNotIn('publisherStyles = if (', body)
 
     def test_theme_still_sends_its_explicit_colours(self):
         body = preferences_body()
         self.assertIn('val customBg = ReadiumColor(pageTheme.windowBgInt)', body)
         self.assertIn('val customText = ReadiumColor(pageTheme.previewFg.toArgb())', body)
+
+    def test_toggle_is_saved_loaded_and_reloads_the_page(self):
+        overlays = OVERLAYS
+        self.assertIn('originalBookStyle = p.getBoolean("originalBookStyle", false)', overlays)
+        self.assertIn('.putBoolean("originalBookStyle", s.originalBookStyle)', overlays)
+        self.assertIn('ToggleRow("Keep Original Book Style", settings.originalBookStyle)', overlays)
+        reader = (SRC / 'ReaderActivity.kt').read_text()
+        body = reader.split('fun ReaderSettings.isAppearanceChange')[1].split('private fun applyWindowSettings')[0]
+        self.assertIn('originalBookStyle != other.originalBookStyle', body)
+
+    def test_layout_controls_are_disabled_in_original_style(self):
+        overlays = OVERLAYS
+        self.assertGreaterEqual(overlays.count('enabled = !settings.originalBookStyle'), 4)
 
 
 class StylesheetTest(unittest.TestCase):
@@ -79,7 +97,7 @@ class StylesheetTest(unittest.TestCase):
             "LivreCat: the reader's layout controls")[1]
         self.assertIn('--USER__fontSize', rule)
         self.assertIn('font-size: 1rem !important;', rule)
-        self.assertIn('--USER__pageMargins', rule)
+        self.assertIn('readium-advanced-on][style*="--USER__pageMargins"] body', rule)
         self.assertIn('margin: 0 auto !important;', rule)
         self.assertIn('padding: 0 calc(var(--RS__pageGutter) * var(--USER__pageMargins)) !important;', rule)
 
