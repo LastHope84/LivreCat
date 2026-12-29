@@ -28,11 +28,19 @@ object TouchLockEscape {
     }
 
     const val LOCKED_HINT =
-        "Touch is locked. Use physical keys to turn pages; double-tap the center to unlock, or press Back/Esc to leave."
+        "Touch is locked. Use physical keys to turn pages; double-tap the center to unlock, hold the center for 3 seconds for a confirmation, or press Back/Esc to leave."
 
     const val UNLOCKED_MESSAGE =
         "Touch unlocked. Tap Back or press Esc to leave; hold the center for 3 seconds to lock touch again."
+
+    const val PROMPT_ENABLE_TITLE = "Turn on touch lock?"
+    const val PROMPT_ENABLE_TEXT =
+        "The reader will ignore taps, swipes and pinch zoom. Physical keys still turn pages."
+    const val PROMPT_DISABLE_TITLE = "Turn off touch lock?"
+    const val PROMPT_DISABLE_TEXT = "Touch and the reader controls will work again."
 }
+
+enum class TouchLockPrompt { Enable, Disable }
 
 /**
  * Watches the activity's raw touches without consuming them, so a still finger

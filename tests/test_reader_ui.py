@@ -105,7 +105,7 @@ class ReaderAccessibilityTest(unittest.TestCase):
         self.assertIn('fun unlockTouchFromGesture()', PAGE)
         self.assertIn('chromeVisible = true', PAGE[PAGE.index('fun unlockTouchFromGesture()'):])
 
-    def test_center_hold_enables_touch_lock_in_both_readers(self):
+    def test_center_hold_confirms_touch_lock_toggle_in_both_readers(self):
         escape = (SRC / 'TouchLockEscape.kt').read_text()
         self.assertIn('const val ENABLE_HOLD_MS = 3000L', escape)
         self.assertIn('class TouchLockHoldDetector(', escape)
@@ -113,21 +113,35 @@ class ReaderAccessibilityTest(unittest.TestCase):
         self.assertIn('handler.removeCallbacks(fire)', escape)
         self.assertIn('MotionEvent.ACTION_POINTER_DOWN', escape)
         self.assertIn('hypot(event.getX(index) - downX', escape)
+        self.assertIn('const val PROMPT_ENABLE_TITLE = "Turn on touch lock?"', escape)
+        self.assertIn('const val PROMPT_DISABLE_TITLE = "Turn off touch lock?"', escape)
+        self.assertIn('enum class TouchLockPrompt { Enable, Disable }', escape)
 
-        self.assertIn('private fun canLockTouchByGesture(): Boolean', READER)
+        self.assertIn('private fun canToggleTouchByGesture(): Boolean', READER)
+        self.assertIn('private fun requestTouchLockToggleFromGesture()', READER)
+        self.assertIn('touchLockPrompt = if (settings.touchLocked) TouchLockPrompt.Disable else TouchLockPrompt.Enable', READER)
         self.assertIn('private fun lockTouchFromGesture()', READER)
         self.assertIn('override fun dispatchTouchEvent(event: MotionEvent): Boolean', READER)
         self.assertIn('touchLockHoldDetector.onTouchEvent(', READER)
         self.assertIn('nav?.clearSelection()', READER[READER.index('private fun lockTouchFromGesture()'):])
+        dialog = READER[READER.index('touchLockPrompt?.let { prompt ->'):]
+        self.assertIn('TouchLockEscape.PROMPT_ENABLE_TITLE', dialog)
+        self.assertIn('TouchLockEscape.PROMPT_DISABLE_TITLE', dialog)
+        self.assertIn('if (enabling) lockTouchFromGesture() else unlockTouchFromGesture()', dialog)
 
         self.assertIn('internal var touchLockGestureHandler: (() -> Unit)? = null', PAGE)
         self.assertIn('override fun dispatchTouchEvent(event: MotionEvent): Boolean', PAGE)
         self.assertIn('touchLockHoldDetector.onTouchEvent(', PAGE)
-        self.assertIn('pageActivity?.touchLockGestureHandler = { lockTouchFromGesture() }', PAGE)
+        self.assertIn('pageActivity?.touchLockGestureHandler = { requestTouchLockToggleFromGesture() }', PAGE)
+        self.assertIn('fun requestTouchLockToggleFromGesture()', PAGE)
         self.assertIn('fun lockTouchFromGesture()', PAGE)
         lock = PAGE[PAGE.index('fun lockTouchFromGesture()'):]
         self.assertIn('touchLocked = true', lock)
         self.assertIn('selection = null', lock)
+        dialog = PAGE[PAGE.index('touchLockPrompt?.let { prompt ->'):]
+        self.assertIn('TouchLockEscape.PROMPT_ENABLE_TITLE', dialog)
+        self.assertIn('TouchLockEscape.PROMPT_DISABLE_TITLE', dialog)
+        self.assertIn('if (enabling) lockTouchFromGesture() else unlockTouchFromGesture()', dialog)
 
 
 class ReaderIconTest(unittest.TestCase):

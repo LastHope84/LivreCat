@@ -161,10 +161,11 @@ class ReaderActivity : FragmentActivity() {
     private var touchLockView: View? = null
     private var lastTouchLockHintAt: Long = 0L
     private var lastCenterTapAt: Long = 0L
+    private var touchLockPrompt by mutableStateOf<TouchLockPrompt?>(null)
     private val touchLockHoldDetector by lazy {
         TouchLockHoldDetector(
-            canStart = { canLockTouchByGesture() },
-            onHold = { lockTouchFromGesture() }
+            canStart = { canToggleTouchByGesture() },
+            onHold = { requestTouchLockToggleFromGesture() }
         )
     }
 
@@ -686,6 +687,33 @@ class ReaderActivity : FragmentActivity() {
                             },
                             dismissButton = {
                                 TextButton(onClick = { pendingExternalLink = null }) { Text("Cancel") }
+                            }
+                        )
+                    }
+                    touchLockPrompt?.let { prompt ->
+                        val enabling = prompt == TouchLockPrompt.Enable
+                        AlertDialog(
+                            onDismissRequest = { touchLockPrompt = null },
+                            title = {
+                                Text(
+                                    if (enabling) TouchLockEscape.PROMPT_ENABLE_TITLE
+                                    else TouchLockEscape.PROMPT_DISABLE_TITLE
+                                )
+                            },
+                            text = {
+                                Text(
+                                    if (enabling) TouchLockEscape.PROMPT_ENABLE_TEXT
+                                    else TouchLockEscape.PROMPT_DISABLE_TEXT
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    touchLockPrompt = null
+                                    if (enabling) lockTouchFromGesture() else unlockTouchFromGesture()
+                                }) { Text(if (enabling) "Turn on" else "Turn off") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { touchLockPrompt = null }) { Text("Cancel") }
                             }
                         )
                     }
@@ -1728,15 +1756,20 @@ class ReaderActivity : FragmentActivity() {
         ).show()
     }
 
-    private fun canLockTouchByGesture(): Boolean =
-        !settings.touchLocked && !isLoading && errorMessage == null &&
+    private fun canToggleTouchByGesture(): Boolean =
+        !isLoading && errorMessage == null && touchLockPrompt == null &&
             !showToc && !showAppearance && !showSearch && dictWord == null &&
             !showQuotes && !showBookmarks && !showTextFix && !showHealthCheck &&
             !showChapters && !showStyles && !showSplitBook && pendingQuote == null &&
             pendingExternalLink == null && !showFinishedCard
 
+    private fun requestTouchLockToggleFromGesture() {
+        if (!canToggleTouchByGesture()) return
+        touchLockPrompt = if (settings.touchLocked) TouchLockPrompt.Disable else TouchLockPrompt.Enable
+    }
+
     private fun lockTouchFromGesture() {
-        if (!canLockTouchByGesture()) return
+        if (settings.touchLocked) return
         val updated = settings.copy(touchLocked = true)
         settings = updated
         ReaderSettingsStore.save(this, updated)
@@ -1756,7 +1789,7 @@ class ReaderActivity : FragmentActivity() {
         controller.isAppearanceLightStatusBars = !settings.pageTheme.isDarkChrome
         controller.isAppearanceLightNavigationBars = !settings.pageTheme.isDarkChrome
 
-        val anySheet = showToc || showAppearance || showSearch || dictWord != null
+        val anySheet = showToc || showAppearance || showSearch || dictWord != null || touchLockPrompt != null
         if (settings.immersiveMode && !showControls && !anySheet && !isLoading) {
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -1779,7 +1812,7 @@ class ReaderActivity : FragmentActivity() {
     }
 
     private fun handlePageKey(event: KeyEvent): Boolean {
-        val anySheet = showToc || showAppearance || showSearch || dictWord != null ||
+        val anySheet = showToc || showAppearance || showSearch || dictWord != null || touchLockPrompt != null ||
             showQuotes || showBookmarks || pendingExternalLink != null || showTextFix ||
             showHealthCheck || showChapters || showStyles || showSplitBook ||
             pendingQuote != null || showFinishedCard

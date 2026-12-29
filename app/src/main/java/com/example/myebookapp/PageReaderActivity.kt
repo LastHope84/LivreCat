@@ -186,9 +186,7 @@ class PageReaderActivity : FragmentActivity() {
 
     private val touchLockHoldDetector by lazy {
         TouchLockHoldDetector(
-            canStart = {
-                touchLockGestureHandler != null && !ReaderSettingsStore.load(this).touchLocked
-            },
+            canStart = { touchLockGestureHandler != null },
             onHold = { touchLockGestureHandler?.invoke() }
         )
     }
@@ -778,6 +776,7 @@ private fun PageReaderScreen(
     var undoStack by remember { mutableStateOf<List<PdfAnnotationUndo>>(emptyList()) }
 
     var showSearch by remember { mutableStateOf(false) }
+    var touchLockPrompt by remember { mutableStateOf<TouchLockPrompt?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<PdfSearchResult>>(emptyList()) }
     var searchRanges by remember { mutableStateOf<Map<Int, List<IntRange>>>(emptyMap()) }
@@ -1000,11 +999,6 @@ private fun PageReaderScreen(
 
     fun lockTouchFromGesture() {
         if (readerSettings.touchLocked) return
-        if (showSearch || showPagePicker || showQuotes || showBookmarks ||
-            dictWord != null || pendingQuote != null || pendingText != null || annotationTool != null
-        ) {
-            return
-        }
         val updated = readerSettings.copy(touchLocked = true)
         readerSettings = updated
         ReaderSettingsStore.save(context, updated)
@@ -1012,6 +1006,16 @@ private fun PageReaderScreen(
         selection = null
         annotationTool = null
         Toast.makeText(context, TouchLockEscape.LOCKED_HINT, Toast.LENGTH_LONG).show()
+    }
+
+    fun requestTouchLockToggleFromGesture() {
+        if (touchLockPrompt != null) return
+        if (showSearch || showPagePicker || showQuotes || showBookmarks ||
+            dictWord != null || pendingQuote != null || pendingText != null || annotationTool != null
+        ) {
+            return
+        }
+        touchLockPrompt = if (readerSettings.touchLocked) TouchLockPrompt.Disable else TouchLockPrompt.Enable
     }
 
     fun addPdfAnnotation(draft: PdfAnnotationDraft) {
@@ -1135,7 +1139,7 @@ private fun PageReaderScreen(
 
     val anySheet = showSearch || showPagePicker || showQuotes || showBookmarks ||
         dictWord != null || pendingQuote != null || pendingText != null ||
-        selection != null || annotationTool != null
+        selection != null || annotationTool != null || touchLockPrompt != null
     val canTurnWithKeys = readerSettings.volumeKeysTurnPages && !anySheet &&
         speechState == TtsState.IDLE
     val pageActivity = activity as? PageReaderActivity
@@ -1155,7 +1159,7 @@ private fun PageReaderScreen(
                 else -> false
             }
         }
-        pageActivity?.touchLockGestureHandler = { lockTouchFromGesture() }
+        pageActivity?.touchLockGestureHandler = { requestTouchLockToggleFromGesture() }
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -1515,6 +1519,34 @@ private fun PageReaderScreen(
                     }
             )
         }
+    }
+
+    touchLockPrompt?.let { prompt ->
+        val enabling = prompt == TouchLockPrompt.Enable
+        AlertDialog(
+            onDismissRequest = { touchLockPrompt = null },
+            title = {
+                Text(
+                    if (enabling) TouchLockEscape.PROMPT_ENABLE_TITLE
+                    else TouchLockEscape.PROMPT_DISABLE_TITLE
+                )
+            },
+            text = {
+                Text(
+                    if (enabling) TouchLockEscape.PROMPT_ENABLE_TEXT
+                    else TouchLockEscape.PROMPT_DISABLE_TEXT
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    touchLockPrompt = null
+                    if (enabling) lockTouchFromGesture() else unlockTouchFromGesture()
+                }) { Text(if (enabling) "Turn on" else "Turn off") }
+            },
+            dismissButton = {
+                TextButton(onClick = { touchLockPrompt = null }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showSearch) {
