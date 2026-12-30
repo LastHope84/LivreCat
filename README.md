@@ -23,6 +23,29 @@ before uninstalling, because an uninstall takes the library with it.
 Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide is
 [docs/USER_GUIDE.md](docs/USER_GUIDE.md) and is also available inside the app.
 
+## Screenshots
+
+<table>
+<tr>
+<td><img src="docs/screenshots/library.png" width="200" alt="Library grid with covers, progress and favorites"></td>
+<td><img src="docs/screenshots/library-shelves.png" width="200" alt="Navigation drawer with formats, status and custom shelves"></td>
+<td><img src="docs/screenshots/book-details.png" width="200" alt="Book details with metadata, status and shelves"></td>
+<td><img src="docs/screenshots/reading-appearance.png" width="200" alt="Reading appearance controls: theme, typeface, size, spacing and margins"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/reader-sepia.png" width="200" alt="EPUB page in the sepia theme"></td>
+<td><img src="docs/screenshots/reader-controls.png" width="200" alt="EPUB reader with page controls"></td>
+<td><img src="docs/screenshots/pdf-reader.png" width="200" alt="PDF reader with a yellow highlight"></td>
+<td><img src="docs/screenshots/pdf-annotate.png" width="200" alt="PDF annotation tools: pen, marker, text, shapes and colours"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/pdf-select.png" width="200" alt="PDF text selection with copy, define, sentence, highlight and speak"></td>
+<td><img src="docs/screenshots/pdf-highlight.png" width="200" alt="Highlighted passage on a PDF page"></td>
+<td><img src="docs/screenshots/comic-reader.png" width="200" alt="Comic reader showing an illustrated page"></td>
+<td><img src="docs/screenshots/comic-controls.png" width="200" alt="Comic reader with page slider and direction toggle"></td>
+</tr>
+</table>
+
 ## What it does
 
 ### Reading
