@@ -22,6 +22,11 @@ permissions:
 
 jobs:
   build:
+    # Pushes to main usually land together with the matching v* tag, and the
+    # tag run builds the same commit. The duplicate branch run was cancelled
+    # or sat queued, leaving the README's Build badge red. Only tags, pull
+    # requests and manual runs need to build.
+    if: github.event_name != 'push' || github.ref_type == 'tag'
     runs-on: ubuntu-latest
     env:
       # Empty on push/tag builds, so they keep the stable identity.
