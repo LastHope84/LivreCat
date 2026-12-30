@@ -2,7 +2,9 @@ name: Build APK
 
 on:
   push:
-    branches: [ main ]
+    # Pushing to main often accompanies the matching v* tag, whose run
+    # already builds the same commit. Branch pushes do not start a duplicate
+    # build (they used to be cancelled or left queued, painting the badge red).
     tags: [ 'v*' ]
   workflow_dispatch:
     inputs:
@@ -21,19 +23,7 @@ permissions:
   contents: write
 
 jobs:
-  check:
-    # Pushes to main usually land together with the matching v* tag, and the
-    # tag run builds the same commit. Instead of queueing a duplicate full
-    # build (which was cancelled or left hanging and painted the README
-    # badge red), a branch push just confirms the commit arrived.
-    if: github.event_name == 'push' && github.ref_type == 'branch'
-    runs-on: ubuntu-latest
-    steps:
-      - run: 'echo "Branch push ${GITHUB_SHA}: full builds run on tags, pull requests and manual dispatch."'
-
   build:
-    # Only tags, pull requests and manual runs build the app.
-    if: github.event_name != 'push' || github.ref_type == 'tag'
     runs-on: ubuntu-latest
     env:
       # Empty on push/tag builds, so they keep the stable identity.
