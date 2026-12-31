@@ -38,6 +38,7 @@ fun BookDetailsBottomSheet(
     onQuotes: () -> Unit = {},
     bookmarkCount: Int = 0,
     onBookmarks: () -> Unit = {},
+    journalAdded: Boolean = false,
     onJournal: (() -> Unit)? = null,
     onLocalSend: (() -> Unit)? = null
 ) {
@@ -141,7 +142,9 @@ fun BookDetailsBottomSheet(
                 OutlinedButton(onClick = onCustomShelves, modifier = Modifier.fillMaxWidth()) { Text("Custom shelves…") }
             }
             if (onJournal != null) {
-                OutlinedButton(onClick = onJournal, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Reading journal") }
+                OutlinedButton(onClick = onJournal, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text(if (journalAdded) "Reading journal" else "Add to Reading journal")
+                }
             }
             Text("Change status", modifier = Modifier.fillMaxWidth().padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
             listOf(

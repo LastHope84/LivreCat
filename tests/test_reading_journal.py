@@ -33,21 +33,33 @@ class ReadingJournalTest(unittest.TestCase):
     def test_rating_and_notes_are_stored_and_backed_up(self):
         self.assertIn('val rating: Int = 0', DB)
         self.assertIn('val journalNotes: String? = null', DB)
-        self.assertIn('version = 19', DB)
+        self.assertIn('val inJournal: Boolean = false', DB)
+        self.assertIn('version = 20', DB)
         self.assertIn('Migration(18, 19)', DB)
+        self.assertIn('Migration(19, 20)', DB)
         self.assertIn('ALTER TABLE books ADD COLUMN rating INTEGER NOT NULL DEFAULT 0', DB)
         self.assertIn('ALTER TABLE books ADD COLUMN journalNotes TEXT', DB)
+        self.assertIn('ALTER TABLE books ADD COLUMN inJournal INTEGER NOT NULL DEFAULT 0', DB)
+        self.assertIn('UPDATE books SET inJournal = 1 WHERE rating > 0', DB)
         self.assertIn('M1819', DB)
+        self.assertIn('M1920', DB)
         self.assertIn('setJournalRating', DB)
         self.assertIn('setJournalNotes', DB)
+        self.assertIn('setInJournal', DB)
+        self.assertIn('setInJournalForIds', DB)
+        self.assertIn('books.inJournal = 1', DB)
+        self.assertIn('observeLibraryBooks', DB)
+        self.assertIn('put("inJournal", inJournal)', BACKUP)
         self.assertIn('put("rating", rating)', BACKUP)
         self.assertIn('put("journalNotes", journalNotes ?: JSONObject.NULL)', BACKUP)
         self.assertIn('rating = optInt("rating", 0).coerceIn(0, 5)', BACKUP)
         self.assertIn('journalNotes = optStringOrNull("journalNotes")', BACKUP)
+        self.assertIn('inJournal = if (has("inJournal")) optBoolean("inJournal", false)', BACKUP)
 
     def test_journal_page_and_exports_exist(self):
         for token in ('"Reading journal"', 'HorizontalPager', 'Covers', 'Open book', '+ Add',
-                      'What did this book leave with you?'):
+                      'What did this book leave with you?', '+ Add', 'AddJournalBooksDialog',
+                      'Add to reading journal', 'Your reading journal is waiting', 'Add books'):
             self.assertIn(token, JOURNAL)
         self.assertIn('JournalExport.shareCsv(ctx, dao)', JOURNAL)
         self.assertIn('JournalExport.sharePdf(ctx, dao, darkPaper = false)', JOURNAL)
@@ -58,14 +70,27 @@ class ReadingJournalTest(unittest.TestCase):
         self.assertIn('buildPdf', EXPORT)
         self.assertIn('DARK_PALETTE', EXPORT)
         self.assertIn('reading-journal-dark-', EXPORT)
+        self.assertIn('it.inJournal && it.id !in hiddenSources', EXPORT)
         self.assertIn('Downloads/MyEbookApp', README)
         self.assertIn('Journal CSV', SETTINGS)
         self.assertIn('Journal PDF', SETTINGS)
         self.assertIn('Journal PDF (dark paper)', SETTINGS)
 
+    def test_curated_journal_actions_in_details_and_actions_sheet(self):
+        self.assertIn('journalAdded = b.inJournal', MAIN)
+        self.assertIn('setInJournal(b.id, true)', MAIN)
+        self.assertIn('Add to Reading journal', DETAILS)
+        self.assertIn('journalAdded: Boolean = false', DETAILS)
+        self.assertIn('setInJournalForIds(ids, add)', MAIN)
+        self.assertIn('Add to reading journal', MAIN)
+        self.assertIn('Remove from reading journal', MAIN)
+        self.assertIn('selectedJournalCount = selected.count { it.inJournal }', MAIN)
+
     def test_readme_and_changelog_describe_the_journal(self):
         self.assertIn('Reading journal', README)
         self.assertIn('off by default', README.lower())
+        self.assertIn('+ Add', README)
+        self.assertIn('Add to reading journal', README)
         self.assertIn('Journal CSV', README)
         self.assertIn('Journal PDF', README)
         self.assertIn('dark paper', README)

@@ -34,7 +34,9 @@ data class BookEntity(
     val receivedViaLocalSend: Boolean = false,
     // Personal reading journal: 0 means not rated yet, 1..5 stars once rated.
     val rating: Int = 0,
-    val journalNotes: String? = null
+    val journalNotes: String? = null,
+    // Whether this book has been added to the curated reading journal shelf.
+    val inJournal: Boolean = false
 )
 
 @Fts4(contentEntity = BookEntity::class)
@@ -254,8 +256,18 @@ interface BookDao {
     @Query("UPDATE books SET readingStatus = :status WHERE id = :id AND :status IN ('NEW', 'TBR', 'READING', 'FINISHED')") suspend fun setReadingStatus(id: Long, status: String): Int
     @Query("UPDATE books SET rating = :rating WHERE id = :id AND :rating BETWEEN 0 AND 5") suspend fun setJournalRating(id: Long, rating: Int): Int
     @Query("UPDATE books SET journalNotes = :notes WHERE id = :id") suspend fun setJournalNotes(id: Long, notes: String?): Int
-    @Query("SELECT * FROM books WHERE (:showConvertedOriginals OR NOT EXISTS (SELECT 1 FROM conversion_links cl WHERE cl.sourceBookId = books.id)) ORDER BY title COLLATE NOCASE, id") fun observeJournalBooks(showConvertedOriginals: Boolean = false): Flow<List<BookEntity>>
-    @Query("SELECT COUNT(*) FROM books WHERE rating > 0 OR (journalNotes IS NOT NULL AND trim(journalNotes) != '')") fun observeJournalledCount(): Flow<Int>
+    @Query("UPDATE books SET inJournal = :inJournal WHERE id = :id") suspend fun setInJournal(id: Long, inJournal: Boolean): Int
+    @Query("UPDATE books SET inJournal = :inJournal WHERE id IN (:ids)") suspend fun setInJournalForIdsChunk(ids: List<Long>, inJournal: Boolean): Int
+    @Transaction suspend fun setInJournalForIds(ids: List<Long>, inJournal: Boolean): Int {
+        val unique = ids.distinct()
+        var count = 0
+        for (chunk in unique.chunked(BULK_ID_CHUNK_SIZE)) count += setInJournalForIdsChunk(chunk, inJournal)
+        check(count == unique.size) { "Some selected books are no longer in the library." }
+        return count
+    }
+    @Query("SELECT * FROM books WHERE books.inJournal = 1 AND (:showConvertedOriginals OR NOT EXISTS (SELECT 1 FROM conversion_links cl WHERE cl.sourceBookId = books.id)) ORDER BY title COLLATE NOCASE, id") fun observeJournalBooks(showConvertedOriginals: Boolean = false): Flow<List<BookEntity>>
+    @Query("SELECT * FROM books WHERE (:showConvertedOriginals OR NOT EXISTS (SELECT 1 FROM conversion_links cl WHERE cl.sourceBookId = books.id)) ORDER BY title COLLATE NOCASE, id") fun observeLibraryBooks(showConvertedOriginals: Boolean = false): Flow<List<BookEntity>>
+    @Query("SELECT COUNT(*) FROM books WHERE inJournal = 1") fun observeJournalledCount(): Flow<Int>
 
     // Automatic transitions change only the shelf, never the ebook or other metadata.
     @Query("UPDATE books SET readingStatus = 'READING' WHERE uriString = :uri AND readingStatus IN ('NEW', 'TBR')")
@@ -491,7 +503,7 @@ interface BookDao {
     }
 }
 
-@Database(entities = [BookEntity::class, BookFtsEntity::class, CustomShelf::class, CustomShelfBook::class, ConversionLink::class, QuoteEntity::class, BookmarkEntity::class, PdfAnnotationEntity::class, ReadingSessionEntity::class, RemovedBook::class], version = 19, exportSchema = false)
+@Database(entities = [BookEntity::class, BookFtsEntity::class, CustomShelf::class, CustomShelfBook::class, ConversionLink::class, QuoteEntity::class, BookmarkEntity::class, PdfAnnotationEntity::class, ReadingSessionEntity::class, RemovedBook::class], version = 20, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
     companion object {
@@ -571,7 +583,13 @@ abstract class AppDatabase : RoomDatabase() {
             db.execSQL("ALTER TABLE books ADD COLUMN rating INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE books ADD COLUMN journalNotes TEXT")
         } }
-        fun getInstance(context: Context): AppDatabase = INSTANCE ?: synchronized(this) { INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "my_ebook_library.db").addMigrations(M12, M23, M34, M45, M56, M67, M78, M89, M910, M1011, M1112, M1213, M1314, M1415, M1516, M1617, M1718, M1819).build().also { INSTANCE = it } }
+        internal val M1920 = object : Migration(19, 20) { override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE books ADD COLUMN inJournal INTEGER NOT NULL DEFAULT 0")
+            // Books that already carry journal data (a rating, notes or saved quotes)
+            // stay in the journal when it becomes a curated shelf.
+            db.execSQL("UPDATE books SET inJournal = 1 WHERE rating > 0 OR (journalNotes IS NOT NULL AND trim(journalNotes) != '') OR EXISTS (SELECT 1 FROM quotes WHERE quotes.bookId = books.id)")
+        } }
+        fun getInstance(context: Context): AppDatabase = INSTANCE ?: synchronized(this) { INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "my_ebook_library.db").addMigrations(M12, M23, M34, M45, M56, M67, M78, M89, M910, M1011, M1112, M1213, M1314, M1415, M1516, M1617, M1718, M1819, M1920).build().also { INSTANCE = it } }
     }
 }
 fun toFtsQuery(raw: String): String? {

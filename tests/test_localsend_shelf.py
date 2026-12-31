@@ -77,7 +77,7 @@ class LocalSendShelfSqlTest(unittest.TestCase):
 
     def test_schema_migration_adds_received_flag(self):
         self.assertIn('val receivedViaLocalSend: Boolean = false', DB)
-        self.assertIn('version = 19', DB)
+        self.assertIn('version = 20', DB)
         self.assertIn('Migration(17, 18)', DB)
         self.assertIn('ALTER TABLE books ADD COLUMN receivedViaLocalSend INTEGER NOT NULL DEFAULT 0', DB)
         self.assertIn('M1718', DB)

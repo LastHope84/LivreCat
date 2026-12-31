@@ -386,6 +386,7 @@ var showBulkMove by remember { mutableStateOf(false) }
 var showBulkShelves by remember { mutableStateOf(false) }
 var bulkFavoriteAction by remember { mutableStateOf<Boolean?>(null) }
 var selectedFavoriteCount by remember { mutableStateOf<Int?>(null) }
+var selectedJournalCount by remember { mutableStateOf<Int?>(null) }
 var selectedConvertibleCount by remember { mutableStateOf<Int?>(null) }
 var selectedEpubCount by remember { mutableStateOf<Int?>(null) }
 var showMergeDialog by remember { mutableStateOf(false) }
@@ -472,6 +473,24 @@ throw e
 } catch (e: Exception) {
 Toast.makeText(ctx, "Could not update shelf: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
 } finally { shelfSaving = false }
+}
+}
+fun setJournalForSelection(add: Boolean) {
+if (bulkSaving) return
+val ids = selIds.toList()
+if (ids.isEmpty()) return
+showBulkActions = false
+bulkSaving = true
+scp.launch {
+try {
+withContext(Dispatchers.IO) { dao.setInJournalForIds(ids, add) }
+Toast.makeText(ctx, if (add) "Added to reading journal." else "Removed from reading journal.", Toast.LENGTH_SHORT).show()
+selIds = emptySet(); selMode = false
+} catch (e: CancellationException) {
+throw e
+} catch (e: Exception) {
+Toast.makeText(ctx, "Could not update reading journal: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
+} finally { bulkSaving = false }
 }
 }
 var translatingBook by remember { mutableStateOf<BookEntity?>(null) }
@@ -1210,12 +1229,14 @@ Scaffold(topBar={ TopAppBar(navigationIcon={ IconButton(enabled=!bulkSaving, onC
     TextButton(enabled=!bulkSaving && !selectingAll && selIds.isNotEmpty(), onClick={
         showBulkActions=true
         selectedFavoriteCount=null
+        selectedJournalCount=null
         selectedConvertibleCount=null
         selectedEpubCount=null
         val ids = selIds.toList()
         scp.launch {
             val selected = withContext(Dispatchers.IO) { dao.getByIds(ids) }
             selectedFavoriteCount = selected.count { it.isFavorite }
+            selectedJournalCount = selected.count { it.inJournal }
             selectedConvertibleCount = selected.count { it.format == "MOBI" || it.format == "AZW3" }
             selectedEpubCount = selected.count { it.format == "EPUB" }
         }
@@ -1733,7 +1754,17 @@ quoteCount = quoteCount,
 onQuotes = { selB = null; quotesBook = b },
 bookmarkCount = bookmarkCount,
 onBookmarks = { selB = null; bookmarksBook = b },
-onJournal = if (journalEnabled) { { selB = null; journalBookId = b.id; showJournal = true } } else null,
+journalAdded = b.inJournal,
+onJournal = if (journalEnabled) {
+    {
+        selB = null
+        journalBookId = b.id
+        scp.launch {
+            if (!b.inJournal) runCatching { withContext(Dispatchers.IO) { dao.setInJournal(b.id, true) } }
+            showJournal = true
+        }
+    }
+} else null,
 onLocalSend = if (localsendEnabled) {
     { selB = null; localSendBook = b }
 } else null
@@ -1966,6 +1997,18 @@ showBulkActions.let { if (it) {
             else -> {
                 TextButton(onClick={showBulkActions=false; bulkFavoriteAction=true}, modifier=Modifier.fillMaxWidth()) { Text("Add all to favorites") }
                 TextButton(onClick={showBulkActions=false; bulkFavoriteAction=false}, modifier=Modifier.fillMaxWidth()) { Text("Remove all from favorites") }
+            }
+        }
+        if (journalEnabled) {
+            val journalCount = selectedJournalCount
+            when {
+                journalCount == null -> TextButton(enabled=false, onClick={}, modifier=Modifier.fillMaxWidth()) { Text("Checking reading journal…") }
+                journalCount == 0 -> TextButton(onClick={setJournalForSelection(true)}, modifier=Modifier.fillMaxWidth()) { Text("Add to reading journal") }
+                journalCount == selIds.size -> TextButton(onClick={setJournalForSelection(false)}, modifier=Modifier.fillMaxWidth()) { Text("Remove from reading journal") }
+                else -> {
+                    TextButton(onClick={setJournalForSelection(true)}, modifier=Modifier.fillMaxWidth()) { Text("Add all to reading journal") }
+                    TextButton(onClick={setJournalForSelection(false)}, modifier=Modifier.fillMaxWidth()) { Text("Remove all from reading journal") }
+                }
             }
         }
         TextButton(onClick={showBulkActions=false; showBulkShareConfirm=true}, modifier=Modifier.fillMaxWidth()) { Text("Share selected files") }

@@ -36,6 +36,9 @@ class VisibilityTests(unittest.TestCase):
         self.assertEqual(0, self.db.execute('SELECT COUNT(*) FROM conversion_links').fetchone()[0])
         self.db.execute('INSERT INTO conversion_links VALUES(1, 2)')
         self.db.executemany('INSERT INTO custom_shelf_books VALUES(1, ?)', [(1,), (2,), (3,)])
+        # The journal is a curated shelf; put these books in it so its visibility
+        # query is exercised alongside the other library queries.
+        self.db.execute('UPDATE books SET inJournal = 1')
 
     def tearDown(self):
         self.db.close()

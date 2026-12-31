@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.20]
+### Changed
+- **Reading journal is a curated shelf.** Only the books you add appear in the journal. Add a book with **+ Add** inside the journal, tap **Add to Reading journal** in book details (it adds the book and opens its page), or long-press books and choose **Add to reading journal** in **Actions**; **Remove from reading journal** takes them out again. Books that already had a rating, notes or saved quotes are moved into the journal automatically, and journal membership travels in backups.
+### Tests
+- Guardrails cover the curated journal field and migration, add/remove actions, the journal picker and backup round-trip; the 521-test Python suite and Android unit tests pass.
+
 ## [2.3.19]
 ### Added
 - **Reading journal (off by default).** Turn it on under **Settings → Additional features → Reading journal** and a **Reading journal** entry appears in the drawer, plus a journal button in book details. Each book gets a page of its own with its cover, an optional star rating, notes and favorite quotes; swipe to turn the pages or open **Covers** to pick a book. **Export** (and **Journal CSV** / **Journal PDF** / **Journal PDF (dark paper)** in Settings → Library maintenance) saves a CSV for the data or a keepsake PDF on cream or dark paper, one page per book. Ratings and notes travel in backups; while off, nothing is shown and nobody is asked to rate anything.

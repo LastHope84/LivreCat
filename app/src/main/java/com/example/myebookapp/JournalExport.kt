@@ -54,7 +54,7 @@ internal object JournalExport {
             .getBoolean("show_converted_originals", false)
         val hiddenSources = if (showConverted) emptySet() else dao.getAllConversionLinksOnce().map { it.sourceBookId }.toSet()
         val books = dao.getAllBooksOnce()
-            .filter { it.id !in hiddenSources }
+            .filter { it.inJournal && it.id !in hiddenSources }
             .sortedBy { it.title.lowercase(Locale.ROOT) }
         books to dao.getAllQuotesOnce().groupBy { it.bookId }
     }

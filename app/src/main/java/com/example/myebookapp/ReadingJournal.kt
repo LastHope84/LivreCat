@@ -47,9 +47,9 @@ import kotlinx.coroutines.withContext
 private enum class JournalView { PAGES, GRID }
 
 /**
- * A reading journal laid out like a little book of its own: every book in the
- * library sits on a page with its cover, a star rating, room for notes and the
- * passages saved for it. Swiping turns the page; Grid picks a cover to jump to.
+ * A reading journal laid out like a little book of its own: each book you add
+ * sits on a page with its cover, a star rating, room for notes and the passages
+ * saved for it. Swiping turns the page; Grid picks a cover to jump to.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +65,8 @@ fun ReadingJournalScreen(
     val visibilityPrefs = remember { ctx.getSharedPreferences("library_visibility", Context.MODE_PRIVATE) }
     val showConverted = remember { visibilityPrefs.getBoolean("show_converted_originals", false) }
     val books by remember(showConverted) { dao.observeJournalBooks(showConverted) }.collectAsState(initial = emptyList())
+    val libraryBooks by remember(showConverted) { dao.observeLibraryBooks(showConverted) }.collectAsState(initial = emptyList())
+    var showAddPicker by remember { mutableStateOf(false) }
     var view by remember { mutableStateOf(JournalView.PAGES) }
     var pendingJump by remember { mutableStateOf<Int?>(null) }
     var startApplied by remember { mutableStateOf(false) }
@@ -93,9 +95,16 @@ fun ReadingJournalScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Reading journal") },
+                title = {
+                    Text(
+                        "Reading journal",
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1
+                    )
+                },
                 navigationIcon = { TextButton(onClick = onClose) { Text("Back") } },
                 actions = {
+                    TextButton(onClick = { showAddPicker = true }) { Text("+ Add") }
                     if (books.isNotEmpty()) {
                         Box {
                             TextButton(
@@ -171,11 +180,13 @@ fun ReadingJournalScreen(
                     Text("Your reading journal is waiting", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Add books to your library and each one will get a page here for its cover, a star rating, your notes and favorite quotes.",
+                        "Add a book from your library with + Add above (or tap Reading journal in a book's details) and it gets a page here for its cover, a star rating, your notes and favorite quotes.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = { showAddPicker = true }) { Text("Add books") }
                 }
             } else when (view) {
                 JournalView.PAGES -> JournalPages(
@@ -196,6 +207,69 @@ fun ReadingJournalScreen(
             }
         }
     }
+    if (showAddPicker) {
+        AddJournalBooksDialog(
+            libraryBooks = libraryBooks,
+            onAdd = { book ->
+                scope.launch { dao.setInJournal(book.id, true) }
+            },
+            onDismiss = { showAddPicker = false }
+        )
+    }
+}
+
+@Composable
+private fun AddJournalBooksDialog(
+    libraryBooks: List<BookEntity>,
+    onAdd: (BookEntity) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val candidates = libraryBooks.filter { !it.inJournal }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add to reading journal") },
+        text = {
+            if (candidates.isEmpty()) {
+                Text(
+                    "Every book in your library is already in the journal.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            } else {
+                Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                    Text(
+                        "Pick books from your library to add a page for each.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    candidates.forEach { book ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    book.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    book.author,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            TextButton(onClick = { onAdd(book) }) { Text("Add") }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+    )
 }
 
 @Composable
