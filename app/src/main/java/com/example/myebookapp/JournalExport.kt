@@ -92,55 +92,88 @@ internal object JournalExport {
         withContext(Dispatchers.Main) { startShare(context, file, "text/csv", "Share reading journal (CSV)") }
     }
 
-    suspend fun sharePdf(context: Context, dao: BookDao) {
+    suspend fun sharePdf(context: Context, dao: BookDao, darkPaper: Boolean = false) {
         val (books, quotesByBook) = loadJournal(context, dao)
-        val file = writeExport(context, "reading-journal-${NotesFormat.todayIso()}.pdf") { output ->
-            val doc = buildPdf(books, quotesByBook)
+        val name = if (darkPaper) "reading-journal-dark-${NotesFormat.todayIso()}.pdf" else "reading-journal-${NotesFormat.todayIso()}.pdf"
+        val file = writeExport(context, name) { output ->
+            val doc = buildPdf(books, quotesByBook, darkPaper)
             try {
                 FileOutputStream(output).use { out -> doc.writeTo(out) }
             } finally {
                 doc.close()
             }
         }
-        withContext(Dispatchers.Main) { startShare(context, file, "application/pdf", "Share reading journal (PDF)") }
+        val chooser = if (darkPaper) "Share reading journal (dark PDF)" else "Share reading journal (PDF)"
+        withContext(Dispatchers.Main) { startShare(context, file, "application/pdf", chooser) }
     }
 
     // ---- PDF keepsake ----
 
-    private const val INK = 0xFF332C24.toInt()
-    private const val MUTED = 0xFF7C6F5E.toInt()
-    private const val AMBER = 0xFFD97706.toInt()
-    private const val PAPER = 0xFFFBF6EA.toInt()
-    private const val FRAME = 0xFFE3D7C0.toInt()
+    private data class PdfPalette(
+        val ink: Int,
+        val muted: Int,
+        val amber: Int,
+        val paper: Int,
+        val frame: Int,
+        val placeholder: Int,
+        val shadow: Int,
+        val footer: Int,
+        val label: Int
+    )
 
-    private fun buildPdf(books: List<BookEntity>, quotesByBook: Map<Long, List<QuoteEntity>>): PdfDocument {
+    private val CREAM_PALETTE = PdfPalette(
+        ink = 0xFF332C24.toInt(),
+        muted = 0xFF7C6F5E.toInt(),
+        amber = 0xFFD97706.toInt(),
+        paper = 0xFFFBF6EA.toInt(),
+        frame = 0xFFE3D7C0.toInt(),
+        placeholder = 0xFFF0E7D5.toInt(),
+        shadow = 0x22000000,
+        footer = 0xFF8A7D6B.toInt(),
+        label = 0xFF9C8E7A.toInt()
+    )
+
+    private val DARK_PALETTE = PdfPalette(
+        ink = 0xFFF5EBDC.toInt(),
+        muted = 0xFFB3A18B.toInt(),
+        amber = 0xFFF59E0B.toInt(),
+        paper = 0xFF1C1917.toInt(),
+        frame = 0xFF3D342A.toInt(),
+        placeholder = 0xFF2C251F.toInt(),
+        shadow = 0x55000000,
+        footer = 0xFFA69783.toInt(),
+        label = 0xFFB7A892.toInt()
+    )
+
+    private fun buildPdf(books: List<BookEntity>, quotesByBook: Map<Long, List<QuoteEntity>>, darkPaper: Boolean = false): PdfDocument {
+        val pal = if (darkPaper) DARK_PALETTE else CREAM_PALETTE
         val doc = PdfDocument()
-        val writer = PdfWriter(doc, 420, 595)
+        val writer = PdfWriter(doc, 420, 595, pal)
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); textSize = 19f; color = INK
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); textSize = 19f; color = pal.ink
         }
-        val authorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.SERIF; textSize = 11.5f; color = MUTED }
-        val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9.5f; color = MUTED }
-        val starsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.SERIF; textSize = 16f; color = AMBER }
+        val authorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.SERIF; textSize = 11.5f; color = pal.muted }
+        val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9.5f; color = pal.muted }
+        val starsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.SERIF; textSize = 16f; color = pal.amber }
         val headingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); textSize = 13f; color = INK
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); textSize = 13f; color = pal.ink
         }
         val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL); textSize = 10.5f; color = INK
+            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL); textSize = 10.5f; color = pal.ink
         }
         val quotePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC); textSize = 10.5f; color = INK
+            typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC); textSize = 10.5f; color = pal.ink
         }
         val faintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC); textSize = 10f; color = MUTED
+            typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC); textSize = 10f; color = pal.muted
         }
         val placeholderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL; color = 0xFFF0E7D5.toInt()
+            style = Paint.Style.FILL; color = pal.placeholder
         }
         val placeholderText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); textSize = 9f; color = MUTED; textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD); textSize = 9f; color = pal.muted; textAlign = Paint.Align.CENTER
         }
-        val shadowPaint = Paint().apply { color = 0x22000000 }
+        val shadowPaint = Paint().apply { color = pal.shadow }
 
         for (book in books) {
             val label = "Reading journal  ·  ${book.title.take(64)}"
@@ -207,7 +240,7 @@ internal object JournalExport {
         return doc
     }
 
-    private class PdfWriter(private val doc: PdfDocument, private val pageWidth: Int, private val pageHeight: Int) {
+    private class PdfWriter(private val doc: PdfDocument, private val pageWidth: Int, private val pageHeight: Int, private val pal: PdfPalette) {
         private var page: PdfDocument.Page? = null
         private var canvas: Canvas? = null
         private var pageNumber = 0
@@ -220,13 +253,13 @@ internal object JournalExport {
         val activeCanvas: Canvas? get() = canvas
 
         private val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF8A7D6B.toInt(); textSize = 8.5f; textAlign = Paint.Align.CENTER
+            color = pal.footer; textSize = 8.5f; textAlign = Paint.Align.CENTER
         }
         private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = 1.1f; color = FRAME
+            style = Paint.Style.STROKE; strokeWidth = 1.1f; color = pal.frame
         }
         private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF9C8E7A.toInt(); textSize = 8.5f
+            color = pal.label; textSize = 8.5f
         }
 
         fun start(label: String) {
@@ -236,7 +269,7 @@ internal object JournalExport {
             page = p
             val c = p.canvas
             canvas = c
-            c.drawColor(PAPER)
+            c.drawColor(pal.paper)
             c.drawRoundRect(RectF(14f, 14f, pageWidth - 14f, pageHeight - 14f), 12f, 12f, framePaint)
             c.drawText(label, margin, margin + 2f, labelPaint)
             y = margin + 20f

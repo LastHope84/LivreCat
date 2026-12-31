@@ -181,6 +181,17 @@ fun AppSettingsBottomSheet(
                                                     modifier = Modifier.weight(1f)
                                                 ) { Text("Journal PDF") }
                                             }
+                                            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        scope.launch {
+                                                            runCatching { JournalExport.sharePdf(context, AppDatabase.getInstance(context).bookDao(), darkPaper = true) }
+                                                                .onFailure { Toast.makeText(context, "Could not export journal: ${it.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show() }
+                                                        }
+                                                    },
+                                                    modifier = Modifier.weight(1f)
+                                                ) { Text("Journal PDF (dark paper)") }
+                                            }
                                             Spacer(Modifier.height(8.dp))
 
                                             Text(storageSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

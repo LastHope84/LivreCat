@@ -120,13 +120,29 @@ fun ReadingJournalScreen(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("PDF · for the keepsake") },
+                                    text = { Text("PDF · cream paper (keepsake)") },
                                     onClick = {
                                         showExportMenu = false
                                         exporting = true
                                         scope.launch {
                                             try {
-                                                JournalExport.sharePdf(ctx, dao)
+                                                JournalExport.sharePdf(ctx, dao, darkPaper = false)
+                                            } catch (e: Exception) {
+                                                Toast.makeText(ctx, "Could not export PDF: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
+                                            } finally {
+                                                exporting = false
+                                            }
+                                        }
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("PDF · dark paper (keepsake)") },
+                                    onClick = {
+                                        showExportMenu = false
+                                        exporting = true
+                                        scope.launch {
+                                            try {
+                                                JournalExport.sharePdf(ctx, dao, darkPaper = true)
                                             } catch (e: Exception) {
                                                 Toast.makeText(ctx, "Could not export PDF: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
                                             } finally {

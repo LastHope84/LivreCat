@@ -82,10 +82,10 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
   gets its own book-like page: its cover, an optional 1–5 star rating, a notes field and its
   favorite quotes (highlights from the reader gather there automatically, or add a line by hand).
   Swipe to turn the pages, or open **Covers** to pick any book from the shelf.
-- **Export**: **Export** in the journal — or **Journal CSV** and **Journal PDF** in **Settings →
-  Library maintenance** — saves the journal as a CSV for the data, or as a cream-paper PDF keepsake
-  with one page per book. Both are shared through Android's share sheet and kept in
-  `Downloads/MyEbookApp`.
+- **Export**: **Export** in the journal — or **Journal CSV**, **Journal PDF** and **Journal PDF
+  (dark paper)** in **Settings → Library maintenance** — saves the journal as a CSV for the data,
+  or as a keepsake PDF with one page per book, on either cream paper or dark paper. All are shared
+  through Android's share sheet and kept in `Downloads/MyEbookApp`.
 - Off by default and hidden while off, so nobody is asked to rate or review what they read unless
   they switch it on. Ratings and notes are stored with the book and travel in backups.
 

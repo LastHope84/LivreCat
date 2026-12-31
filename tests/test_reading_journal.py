@@ -50,18 +50,26 @@ class ReadingJournalTest(unittest.TestCase):
                       'What did this book leave with you?'):
             self.assertIn(token, JOURNAL)
         self.assertIn('JournalExport.shareCsv(ctx, dao)', JOURNAL)
-        self.assertIn('JournalExport.sharePdf(ctx, dao)', JOURNAL)
+        self.assertIn('JournalExport.sharePdf(ctx, dao, darkPaper = false)', JOURNAL)
+        self.assertIn('JournalExport.sharePdf(ctx, dao, darkPaper = true)', JOURNAL)
+        self.assertIn('PDF · cream paper (keepsake)', JOURNAL)
+        self.assertIn('PDF · dark paper (keepsake)', JOURNAL)
         self.assertIn('journalCsv', EXPORT)
         self.assertIn('buildPdf', EXPORT)
+        self.assertIn('DARK_PALETTE', EXPORT)
+        self.assertIn('reading-journal-dark-', EXPORT)
         self.assertIn('Downloads/MyEbookApp', README)
         self.assertIn('Journal CSV', SETTINGS)
         self.assertIn('Journal PDF', SETTINGS)
+        self.assertIn('Journal PDF (dark paper)', SETTINGS)
 
     def test_readme_and_changelog_describe_the_journal(self):
         self.assertIn('Reading journal', README)
         self.assertIn('off by default', README.lower())
         self.assertIn('Journal CSV', README)
         self.assertIn('Journal PDF', README)
+        self.assertIn('dark paper', README)
+        self.assertIn('dark paper', CHANGELOG)
         self.assertIn('Reading journal', CHANGELOG)
 
 
