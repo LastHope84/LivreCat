@@ -58,9 +58,13 @@ class ReadingJournalTest(unittest.TestCase):
 
     def test_journal_page_and_exports_exist(self):
         for token in ('"Reading journal"', 'HorizontalPager', 'Covers', 'Open book', '+ Add',
-                      'What did this book leave with you?', '+ Add', 'AddJournalBooksDialog',
-                      'Add to reading journal', 'Your reading journal is waiting', 'Add books'):
+                      'What did this book leave with you?', 'onAddBooks',
+                      'Tap + Add above and pick a book from your library',
+                      'Your reading journal is waiting', 'Add books'):
             self.assertIn(token, JOURNAL)
+        self.assertNotIn('AddJournalBooksDialog', JOURNAL)
+        self.assertIn('TextButton(onClick = onAddBooks) { Text("+ Add") }', JOURNAL)
+        self.assertIn('Button(onClick = onAddBooks) { Text("Add books") }', JOURNAL)
         self.assertIn('JournalExport.shareCsv(ctx, dao)', JOURNAL)
         self.assertIn('JournalExport.sharePdf(ctx, dao, darkPaper = false)', JOURNAL)
         self.assertIn('JournalExport.sharePdf(ctx, dao, darkPaper = true)', JOURNAL)
@@ -86,10 +90,25 @@ class ReadingJournalTest(unittest.TestCase):
         self.assertIn('Remove from reading journal', MAIN)
         self.assertIn('selectedJournalCount = selected.count { it.inJournal }', MAIN)
 
+    def test_journal_add_opens_library_pick_mode(self):
+        self.assertIn('var journalPickMode by remember { mutableStateOf(false) }', MAIN)
+        self.assertIn('onAddBooks = {', MAIN)
+        self.assertIn('journalPickMode = true', MAIN)
+        self.assertIn('title={ Text(if (journalPickMode) "Add to journal"', MAIN)
+        self.assertIn('Pick a book from your library. It joins your journal', MAIN)
+        self.assertIn('TextButton(onClick = { journalPickMode = false; showJournal = true }) { Text("Cancel") }', MAIN)
+        self.assertIn('journalPickMode -> { journalPickMode = false; showJournal = true }', MAIN)
+        self.assertIn('fun pickJournalBook(book: BookEntity)', MAIN)
+        self.assertIn('journalPickMode = false', MAIN)
+        self.assertIn('if (journalPickMode) pickJournalBook(b)', MAIN)
+        self.assertIn('if (!bulkSaving && !converting && !journalPickMode)', MAIN)
+        self.assertNotIn('showAddPicker', JOURNAL)
+
     def test_readme_and_changelog_describe_the_journal(self):
         self.assertIn('Reading journal', README)
         self.assertIn('off by default', README.lower())
         self.assertIn('+ Add', README)
+        self.assertIn('takes you back to the library to pick', README)
         self.assertIn('Add to reading journal', README)
         self.assertIn('Journal CSV', README)
         self.assertIn('Journal PDF', README)

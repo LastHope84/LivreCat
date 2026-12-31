@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.21]
+### Changed
+- **Journal + Add now takes you to the library.** Tapping **+ Add** in the reading journal returns to All Books with a pick-a-book prompt; tapping a title adds it to the journal and opens its page so you can rate it and save notes. **Cancel** or Back returns to the journal without adding, and the in-journal picker dialog is gone.
+### Tests
+- Guardrails cover the library pick mode, its cancel/back path and picking a book into the journal; the 522-test Python suite and Android unit tests pass.
+
 ## [2.3.20]
 ### Changed
 - **Reading journal is a curated shelf.** Only the books you add appear in the journal. Add a book with **+ Add** inside the journal, tap **Add to Reading journal** in book details (it adds the book and opens its page), or long-press books and choose **Add to reading journal** in **Actions**; **Remove from reading journal** takes them out again. Books that already had a rating, notes or saved quotes are moved into the journal automatically, and journal membership travels in backups.

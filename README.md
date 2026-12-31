@@ -79,13 +79,14 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
 
 - **Reading journal**: turn it on under **Settings → Additional features → Reading journal** and a
   **Reading journal** entry appears in the drawer, with a **Reading journal** button in book details.
-  The journal is a shelf you curate: add books with **+ Add** in the journal, by tapping **Add to
-  Reading journal** in a book's details (it adds the book and opens its page), or by long-pressing
-  books and choosing **Add to reading journal** in **Actions**. **Remove from reading journal** in
-  Actions takes them out again. Each added book gets its own book-like page: its cover, an optional
-  1–5 star rating, a notes field and its favorite quotes (highlights from the reader gather there
-  automatically, or add a line by hand). Swipe to turn the pages, or open **Covers** to pick any
-  book on the shelf.
+  The journal is a shelf you curate: **+ Add** in the journal takes you back to the library to pick
+  a title, and tapping it adds the book and opens its journal page ready to rate and save notes
+  (**Cancel** or Back returns to the journal). You can also add with **Add to Reading journal** in
+  book details, or by long-pressing books and choosing **Add to reading journal** in **Actions**.
+  **Remove from reading journal** in Actions takes them out again. Each added book gets its own
+  book-like page: its cover, an optional 1–5 star rating, a notes field and its favorite quotes
+  (highlights from the reader gather there automatically, or add a line by hand). Swipe to turn
+  the pages, or open **Covers** to pick any book on the shelf.
 - **Export**: **Export** in the journal — or **Journal CSV**, **Journal PDF** and **Journal PDF
   (dark paper)** in **Settings → Library maintenance** — saves the journal as a CSV for the data,
   or as a keepsake PDF with one page per book, on either cream paper or dark paper. All are shared

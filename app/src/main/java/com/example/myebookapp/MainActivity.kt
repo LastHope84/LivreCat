@@ -356,7 +356,7 @@ var browseBooks by remember { mutableStateOf<List<BookEntity>>(emptyList()) }
 var showStats by remember { mutableStateOf(false) }
 var showTextSearch by remember { mutableStateOf(false) }
 var indexedBookCount by remember { mutableStateOf(0) }
-var showSet by remember { mutableStateOf(false) }; var showVisibility by remember { mutableStateOf(false) }; var showFolders by remember { mutableStateOf(false) }; var showRemoved by remember { mutableStateOf(false) }; var showJournal by remember { mutableStateOf(false) }; var journalBookId by remember { mutableStateOf<Long?>(null) }; var showGuide by rememberSaveable { mutableStateOf(false) }; var guideTopic by remember { mutableStateOf<String?>(null) }; var guideOpenedFromSettings by rememberSaveable { mutableStateOf(false) }; var selMode by remember { mutableStateOf(false) }; var selIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+var showSet by remember { mutableStateOf(false) }; var showVisibility by remember { mutableStateOf(false) }; var showFolders by remember { mutableStateOf(false) }; var showRemoved by remember { mutableStateOf(false) }; var showJournal by remember { mutableStateOf(false) }; var journalBookId by remember { mutableStateOf<Long?>(null) }; var journalPickMode by remember { mutableStateOf(false) }; var showGuide by rememberSaveable { mutableStateOf(false) }; var guideTopic by remember { mutableStateOf<String?>(null) }; var guideOpenedFromSettings by rememberSaveable { mutableStateOf(false) }; var selMode by remember { mutableStateOf(false) }; var selIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
 var showTutorial by rememberSaveable { mutableStateOf(!ThemePrefs.hasSeenTutorial(ctx)) }
 var emptyStarterDismissed by remember { mutableStateOf(ThemePrefs.isEmptyStarterDismissed(ctx)) }
 var tipSeen by remember { mutableStateOf(ThemePrefs.hasSeenLibraryTip(ctx)) }
@@ -474,6 +474,16 @@ throw e
 Toast.makeText(ctx, "Could not update shelf: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
 } finally { shelfSaving = false }
 }
+}
+fun pickJournalBook(book: BookEntity) {
+    if (!journalEnabled) return
+    selB = null
+    journalBookId = book.id
+    journalPickMode = false
+    scp.launch {
+        runCatching { withContext(Dispatchers.IO) { dao.setInJournal(book.id, true) } }
+        showJournal = true
+    }
 }
 fun setJournalForSelection(add: Boolean) {
 if (bulkSaving) return
@@ -904,7 +914,21 @@ if (showJournal && journalEnabled) {
         initialBookId = journalBookId,
         onClose = { showJournal = false; journalBookId = null; scp.launch { drw.open() } },
         onOpenBook = { book -> openInReader(ctx, book) },
-        onOpenQuote = { book, quote -> openInReader(ctx, book, quote) }
+        onOpenQuote = { book, quote -> openInReader(ctx, book, quote) },
+        onAddBooks = {
+            showJournal = false
+            journalBookId = null
+            cancelSelectAll()
+            selIds = emptySet()
+            selMode = false
+            tab = LibraryTab.ALL
+            selectedCustomId = null
+            activeSmartId = null
+            browseMode = null
+            browseSelection = null
+            dbQry = ""
+            journalPickMode = true
+        }
     )
     return
 }
@@ -927,8 +951,9 @@ if (showGuide) {
     )
     return
 }
-BackHandler(drw.isOpen || selMode || selectedCustomId != null || activeSmartId != null || tab != LibraryTab.ALL) {
+BackHandler(drw.isOpen || journalPickMode || selMode || selectedCustomId != null || activeSmartId != null || tab != LibraryTab.ALL) {
     if (!bulkSaving) when {
+        journalPickMode -> { journalPickMode = false; showJournal = true }
         drw.isOpen -> scp.launch { drw.close() }
         selMode -> { cancelSelectAll(); selIds = emptySet(); selMode = false }
         activeSmartId != null -> { cancelSelectAll(); activeSmartId = null; selectedCustomId = null; tab = LibraryTab.ALL; selIds = emptySet(); selMode = false }
@@ -1110,7 +1135,7 @@ if (tabCount(LibraryTab.LOCALSEND) > 0) {
 
 if (journalEnabled) {
     Spacer(Modifier.height(8.dp)); HorizontalDivider()
-    DrawerAction("Reading journal") { scp.launch { drw.close() }; journalBookId = null; showJournal = true }
+    DrawerAction("Reading journal") { scp.launch { drw.close() }; journalBookId = null; journalPickMode = false; showJournal = true }
 }
 
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
@@ -1214,7 +1239,9 @@ Text(
 }
 }
 }) {
-Scaffold(topBar={ TopAppBar(navigationIcon={ IconButton(enabled=!bulkSaving, onClick={ if (selMode) { cancelSelectAll(); selIds=emptySet(); selMode=false } else scp.launch{drw.open()} }) { if (selMode) Text("×", style=MaterialTheme.typography.headlineSmall) else HamburgerIcon() } }, title={ Text(if (selMode) "${selIds.size} selected" else (customShelves.firstOrNull { it.id == selectedCustomId }?.name ?: activeSmart?.name ?: tab.title)) }, actions={ if (selMode) {
+Scaffold(topBar={ TopAppBar(navigationIcon={ IconButton(enabled=!bulkSaving, onClick={ if (journalPickMode) { journalPickMode = false; showJournal = true } else if (selMode) { cancelSelectAll(); selIds=emptySet(); selMode=false } else scp.launch{drw.open()} }) { if (journalPickMode || selMode) Text("×", style=MaterialTheme.typography.headlineSmall) else HamburgerIcon() } }, title={ Text(if (journalPickMode) "Add to journal" else if (selMode) "${selIds.size} selected" else (customShelves.firstOrNull { it.id == selectedCustomId }?.name ?: activeSmart?.name ?: tab.title)) }, actions={ if (journalPickMode) {
+    TextButton(onClick = { journalPickMode = false; showJournal = true }) { Text("Cancel") }
+} else if (selMode) {
     IconButton(enabled=!bulkSaving && !selectingAll, onClick={
         val previous = selectAllPrevious
         if (previous != null) {
@@ -1317,6 +1344,15 @@ Scaffold(topBar={ TopAppBar(navigationIcon={ IconButton(enabled=!bulkSaving, onC
     }
 } }) }) { p ->
 Column(Modifier.fillMaxSize().padding(p)) {
+if (journalPickMode) {
+    Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+        Text(
+            "Pick a book from your library. It joins your journal and opens its page so you can rate it and save your notes.",
+            modifier = Modifier.padding(12.dp),
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
 if (scanS.isScanning || scanS.canResume || scanS.warning != null || scanS.error != null) {
     Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth().padding(8.dp)) {
         Column(Modifier.padding(8.dp)) {
@@ -1403,8 +1439,8 @@ items(paged.itemCount, key=paged.itemKey{it.id}) { i ->
     val b = paged[i]
     if (b != null) {
         BookListRow(b, selMode, selIds.contains(b.id),
-            { if (!bulkSaving && !converting) { cancelSelectAll(); if (selMode) { selIds = if (selIds.contains(b.id)) selIds - b.id else selIds + b.id; if (selIds.isEmpty()) selMode=false } else selB = b } },
-            { if (!bulkSaving && !converting) { cancelSelectAll(); selMode=true; selIds = selIds + b.id } },
+            { if (!bulkSaving && !converting) { cancelSelectAll(); if (journalPickMode) pickJournalBook(b) else if (selMode) { selIds = if (selIds.contains(b.id)) selIds - b.id else selIds + b.id; if (selIds.isEmpty()) selMode=false } else selB = b } },
+            { if (!bulkSaving && !converting && !journalPickMode) { cancelSelectAll(); selMode=true; selIds = selIds + b.id } },
             { if (!bulkSaving && !converting) scp.launch { withContext(Dispatchers.IO) { dao.setFavorite(b.id, !b.isFavorite) } } })
     } else {
         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).height(92.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)))
@@ -1414,7 +1450,7 @@ items(paged.itemCount, key=paged.itemKey{it.id}) { i ->
 } else {
 LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(start = 12.dp, top = 12.dp, bottom = 12.dp, end = if (railSpace) 44.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp), state = gridState, modifier = Modifier.fillMaxSize()) {
 items(paged.itemCount, key=paged.itemKey{it.id}) { i ->
-    val b = paged[i]; if (b != null) BookGridTile(b, selMode, selIds.contains(b.id), { if (!bulkSaving && !converting) { cancelSelectAll(); if (selMode) { selIds = if (selIds.contains(b.id)) selIds - b.id else selIds + b.id; if (selIds.isEmpty()) selMode=false } else selB = b } }, { if (!bulkSaving && !converting) { cancelSelectAll(); selMode=true; selIds = selIds + b.id } }, { if (!bulkSaving && !converting) scp.launch { withContext(Dispatchers.IO) { dao.setFavorite(b.id, !b.isFavorite) } } }) else BookPlaceholderTile()
+    val b = paged[i]; if (b != null) BookGridTile(b, selMode, selIds.contains(b.id), { if (!bulkSaving && !converting) { cancelSelectAll(); if (journalPickMode) pickJournalBook(b) else if (selMode) { selIds = if (selIds.contains(b.id)) selIds - b.id else selIds + b.id; if (selIds.isEmpty()) selMode=false } else selB = b } }, { if (!bulkSaving && !converting && !journalPickMode) { cancelSelectAll(); selMode=true; selIds = selIds + b.id } }, { if (!bulkSaving && !converting) scp.launch { withContext(Dispatchers.IO) { dao.setFavorite(b.id, !b.isFavorite) } } }) else BookPlaceholderTile()
 }
 }
 }
