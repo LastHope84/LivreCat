@@ -3,6 +3,12 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.22]
+### Added
+- **Remove from journal** on every journal page. A book added by mistake can be taken out of the journal with a confirmation; its rating, notes and quotes are kept, and it stays in the library. Removing the last page turns back safely to the previous one.
+### Tests
+- Guardrails cover the remove button, confirmation wording, toast and pager fallback; the 522-test Python suite and Android unit tests pass.
+
 ## [2.3.21]
 ### Changed
 - **Journal + Add now takes you to the library.** Tapping **+ Add** in the reading journal returns to All Books with a pick-a-book prompt; tapping a title adds it to the journal and opens its page so you can rate it and save notes. **Cancel** or Back returns to the journal without adding, and the in-journal picker dialog is gone.

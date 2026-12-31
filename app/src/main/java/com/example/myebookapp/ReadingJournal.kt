@@ -217,6 +217,12 @@ private fun JournalPages(
     onOpenBook: (BookEntity) -> Unit,
     onOpenQuote: (BookEntity, QuoteEntity) -> Unit
 ) {
+    val ctx = LocalContext.current
+    LaunchedEffect(books.size) {
+        if (books.isNotEmpty() && pagerState.currentPage > books.lastIndex) {
+            pagerState.scrollToPage(books.lastIndex)
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
@@ -229,7 +235,17 @@ private fun JournalPages(
                     dao = dao,
                     scope = scope,
                     onOpenBook = { onOpenBook(book) },
-                    onOpenQuote = { quote -> onOpenQuote(book, quote) }
+                    onOpenQuote = { quote -> onOpenQuote(book, quote) },
+                    onRemove = {
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { dao.setInJournal(book.id, false) }
+                                Toast.makeText(ctx, "Removed from reading journal.", Toast.LENGTH_SHORT).show()
+                            } catch (e: Exception) {
+                                Toast.makeText(ctx, "Could not remove from the journal: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
                 )
             }
         }
@@ -338,7 +354,8 @@ private fun JournalPage(
     dao: BookDao,
     scope: CoroutineScope,
     onOpenBook: () -> Unit,
-    onOpenQuote: (QuoteEntity) -> Unit
+    onOpenQuote: (QuoteEntity) -> Unit,
+    onRemove: () -> Unit
 ) {
     val quotes by remember(book.id) { dao.observeQuotes(book.id) }.collectAsState(initial = emptyList())
     var notes by remember(book.id) { mutableStateOf(book.journalNotes.orEmpty()) }
@@ -348,6 +365,7 @@ private fun JournalPage(
     var showAddQuote by remember(book.id) { mutableStateOf(false) }
     var addQuoteText by remember(book.id) { mutableStateOf("") }
     var quoteToDelete by remember(book.id) { mutableStateOf<QuoteEntity?>(null) }
+    var confirmRemove by remember(book.id) { mutableStateOf(false) }
 
     LaunchedEffect(book.rating) { rating = book.rating }
 
@@ -473,6 +491,12 @@ private fun JournalPage(
             }
             Spacer(Modifier.height(14.dp))
             OutlinedButton(onClick = onOpenBook, modifier = Modifier.fillMaxWidth()) { Text("Open book") }
+            TextButton(
+                onClick = { confirmRemove = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Remove from journal", color = MaterialTheme.colorScheme.error)
+            }
             Spacer(Modifier.height(6.dp))
         }
     }
@@ -503,6 +527,27 @@ private fun JournalPage(
                 ) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { showAddQuote = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (confirmRemove) {
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            title = { Text("Remove from journal?") },
+            text = {
+                Text(
+                    "\"${book.title}\" will leave your journal. Your rating, notes and quotes are kept, and the book stays in your library."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmRemove = false
+                        onRemove()
+                    }
+                ) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } }
         )
     }
 

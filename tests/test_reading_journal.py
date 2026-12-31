@@ -60,7 +60,11 @@ class ReadingJournalTest(unittest.TestCase):
         for token in ('"Reading journal"', 'HorizontalPager', 'Covers', 'Open book', '+ Add',
                       'What did this book leave with you?', 'onAddBooks',
                       'Tap + Add above and pick a book from your library',
-                      'Your reading journal is waiting', 'Add books'):
+                      'Your reading journal is waiting', 'Add books',
+                      'Remove from journal', 'Remove from journal?', 'confirmRemove',
+                      'Removed from reading journal.',
+                      'Your rating, notes and quotes are kept, and the book stays in your library.',
+                      'pagerState.scrollToPage(books.lastIndex)'):
             self.assertIn(token, JOURNAL)
         self.assertNotIn('AddJournalBooksDialog', JOURNAL)
         self.assertIn('TextButton(onClick = onAddBooks) { Text("+ Add") }', JOURNAL)
@@ -110,6 +114,7 @@ class ReadingJournalTest(unittest.TestCase):
         self.assertIn('+ Add', README)
         self.assertIn('takes you back to the library to pick', README)
         self.assertIn('Add to reading journal', README)
+        self.assertIn('Remove from journal', README)
         self.assertIn('Journal CSV', README)
         self.assertIn('Journal PDF', README)
         self.assertIn('dark paper', README)

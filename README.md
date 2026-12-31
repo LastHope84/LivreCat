@@ -83,7 +83,9 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
   a title, and tapping it adds the book and opens its journal page ready to rate and save notes
   (**Cancel** or Back returns to the journal). You can also add with **Add to Reading journal** in
   book details, or by long-pressing books and choosing **Add to reading journal** in **Actions**.
-  **Remove from reading journal** in Actions takes them out again. Each added book gets its own
+  **Remove from journal** at the bottom of a book's page (after a confirmation) or **Remove from
+  reading journal** in Actions takes them out again; ratings, notes and quotes are kept. Each added
+  book gets its own
   book-like page: its cover, an optional 1–5 star rating, a notes field and its favorite quotes
   (highlights from the reader gather there automatically, or add a line by hand). Swipe to turn
   the pages, or open **Covers** to pick any book on the shelf.
