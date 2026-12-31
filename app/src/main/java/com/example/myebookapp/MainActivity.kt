@@ -12,8 +12,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -33,6 +35,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -255,13 +258,62 @@ private fun DrawerAction(title: String, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DrawerTabItem(tab: LibraryTab, count: Int, selected: Boolean, onClick: () -> Unit) {
-    NavigationDrawerItem(
-        label = { Text(tab.title) },
-        badge = { Text("$count") },
+private fun DrawerShelfItem(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    badge: String? = null,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val container = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+    val content = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(color = container, shape = RoundedCornerShape(28.dp), modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle != null) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = content,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (badge != null) {
+                Spacer(Modifier.width(8.dp))
+                Text(badge, style = MaterialTheme.typography.labelMedium, color = content)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerTabItem(tab: LibraryTab, count: Int, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    DrawerShelfItem(
+        title = tab.title,
+        badge = "$count",
         selected = selected,
-        onClick = onClick
+        onClick = onClick,
+        onLongClick = onLongClick
     )
 }
 
@@ -923,6 +975,39 @@ fun selectTab(t: LibraryTab) {
     scp.launch { drw.close() }
 }
 
+// Sharing a shelf lives behind a long press on the shelf itself in the drawer,
+// keeping the library top bar uncluttered. When the shelf being shared is the
+// one currently open, its active search is honoured just as before.
+fun shareShelfFromDrawer(targetTab: LibraryTab, targetCustom: Long? = null, targetSmart: SmartShelf? = null, name: String) {
+    if (shelfShareLoading || preparingShelfShare) return
+    val rawSearch = when {
+        targetSmart != null -> if (targetSmart.id == activeSmartId && selectedCustomId == null) dbQry else ""
+        targetCustom != null -> if (targetCustom == selectedCustomId && activeSmartId == null) dbQry else ""
+        else -> if (selectedCustomId == null && activeSmartId == null && tab == targetTab) dbQry else ""
+    }
+    val search = toFtsQuery(rawSearch)
+    shelfShareName = name
+    shelfShareIds = emptyList()
+    shelfShareLoading = true
+    scp.launch {
+        try {
+            val ids = withContext(Dispatchers.IO) { idsOnShelf(targetTab, targetCustom, search, targetSmart, rawSearch) }
+            if (ids.isEmpty()) {
+                Toast.makeText(ctx, "This shelf has no books to share.", Toast.LENGTH_SHORT).show()
+            } else {
+                shelfShareIds = ids
+                showShelfShareConfirm = true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Toast.makeText(ctx, "Could not read this shelf: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
+        } finally {
+            shelfShareLoading = false
+        }
+    }
+}
+
 val listState = rememberLazyListState()
 val gridState = rememberLazyGridState()
 var alphabetIndex by remember { mutableStateOf<AlphabetIndex?>(null) }
@@ -995,13 +1080,13 @@ if (dbQry.isNotBlank()) {
 }
 Spacer(Modifier.height(12.dp))
 listOf(LibraryTab.ALL, LibraryTab.RECENT, LibraryTab.FAV).forEach { t ->
-    DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t) { selectTab(t) }
+    DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t, onLongClick = { shareShelfFromDrawer(t, name = t.title) }) { selectTab(t) }
 }
 if (tabCount(LibraryTab.CREATED) > 0) {
-    DrawerTabItem(LibraryTab.CREATED, tabCount(LibraryTab.CREATED), selectedCustomId == null && activeSmartId == null && tab == LibraryTab.CREATED) { selectTab(LibraryTab.CREATED) }
+    DrawerTabItem(LibraryTab.CREATED, tabCount(LibraryTab.CREATED), selectedCustomId == null && activeSmartId == null && tab == LibraryTab.CREATED, onLongClick = { shareShelfFromDrawer(LibraryTab.CREATED, name = LibraryTab.CREATED.title) }) { selectTab(LibraryTab.CREATED) }
 }
 if (tabCount(LibraryTab.LOCALSEND) > 0) {
-    DrawerTabItem(LibraryTab.LOCALSEND, tabCount(LibraryTab.LOCALSEND), selectedCustomId == null && activeSmartId == null && tab == LibraryTab.LOCALSEND) { selectTab(LibraryTab.LOCALSEND) }
+    DrawerTabItem(LibraryTab.LOCALSEND, tabCount(LibraryTab.LOCALSEND), selectedCustomId == null && activeSmartId == null && tab == LibraryTab.LOCALSEND, onLongClick = { shareShelfFromDrawer(LibraryTab.LOCALSEND, name = LibraryTab.LOCALSEND.title) }) { selectTab(LibraryTab.LOCALSEND) }
 }
 
 if (journalEnabled) {
@@ -1012,7 +1097,7 @@ if (journalEnabled) {
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
 DrawerSectionHeader("Reading status", statusExpanded) { statusExpanded = !statusExpanded }
 if (statusExpanded) listOf(LibraryTab.READING, LibraryTab.TBR, LibraryTab.DONE).forEach { t ->
-    DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t) { selectTab(t) }
+    DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t, onLongClick = { shareShelfFromDrawer(t, name = t.title) }) { selectTab(t) }
 }
 
 
@@ -1021,7 +1106,7 @@ DrawerSectionHeader("Formats", formatsExpanded) { formatsExpanded = !formatsExpa
 if (formatsExpanded) {
     val sourceTabs = LibraryTab.entries.filter { it.sourceFormat != null && it != LibraryTab.CREATED && tabCount(it) > 0 }
     (listOf(LibraryTab.EPUB, LibraryTab.PDFS, LibraryTab.COMICS) + sourceTabs + listOf(LibraryTab.CONV)).forEach { t ->
-        DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t) { selectTab(t) }
+        DrawerTabItem(t, tabCount(t), selectedCustomId == null && activeSmartId == null && tab == t, onLongClick = { shareShelfFromDrawer(t, name = t.title) }) { selectTab(t) }
     }
 }
 
@@ -1031,12 +1116,18 @@ if (customExpanded) {
     NavigationDrawerItem(label={Text("+ Create shelf")}, selected=false, onClick={showCreateShelf=true})
     customShelvesWithCounts.forEach { shelf ->
     Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
-        NavigationDrawerItem(label={Text(shelf.name, maxLines=1)}, badge={Text("${shelf.bookCount}")}, selected=selectedCustomId==shelf.id && activeSmartId==null,
-            onClick={cancelSelectAll(); selectedCustomId=shelf.id; activeSmartId=null; selIds=emptySet(); selMode=false; scp.launch{drw.close()}}, modifier=Modifier.weight(1f))
+        DrawerShelfItem(
+            title = shelf.name,
+            badge = "${shelf.bookCount}",
+            selected = selectedCustomId == shelf.id && activeSmartId == null,
+            onClick = { cancelSelectAll(); selectedCustomId = shelf.id; activeSmartId = null; selIds = emptySet(); selMode = false; scp.launch { drw.close() } },
+            onLongClick = { shareShelfFromDrawer(LibraryTab.ALL, targetCustom = shelf.id, name = shelf.name) },
+            modifier = Modifier.weight(1f)
+        )
         TextButton(onClick={shelfToDelete=CustomShelf(shelf.id, shelf.name)}) { Text("Delete") }
     }
     }
-    DrawerTabItem(LibraryTab.UNFILED, unshelvedCount, selectedCustomId == null && tab == LibraryTab.UNFILED && activeSmartId == null) { selectTab(LibraryTab.UNFILED) }
+    DrawerTabItem(LibraryTab.UNFILED, unshelvedCount, selectedCustomId == null && tab == LibraryTab.UNFILED && activeSmartId == null, onLongClick = { shareShelfFromDrawer(LibraryTab.UNFILED, name = LibraryTab.UNFILED.title) }) { selectTab(LibraryTab.UNFILED) }
 }
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
 DrawerSectionHeader("Smart shelves", smartExpanded) { smartExpanded = !smartExpanded }
@@ -1044,14 +1135,13 @@ if (smartExpanded) {
     DrawerAction("+ New smart shelf") { scp.launch { drw.close() }; smartEditing = null; showSmartDialog = true }
     smartShelves.forEach { shelf ->
         Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
-            NavigationDrawerItem(
-                label={ Column {
-                    Text(shelf.name, maxLines=1)
-                    Text(shelf.summary(), style=MaterialTheme.typography.labelSmall, maxLines=1)
-                } },
-                selected=activeSmartId==shelf.id,
-                onClick={ cancelSelectAll(); selectedCustomId=null; tab=LibraryTab.ALL; activeSmartId=shelf.id; dbQry=""; selIds=emptySet(); selMode=false; scp.launch{drw.close()} },
-                modifier=Modifier.weight(1f)
+            DrawerShelfItem(
+                title = shelf.name,
+                subtitle = shelf.summary(),
+                selected = activeSmartId == shelf.id,
+                onClick = { cancelSelectAll(); selectedCustomId = null; tab = LibraryTab.ALL; activeSmartId = shelf.id; dbQry = ""; selIds = emptySet(); selMode = false; scp.launch { drw.close() } },
+                onLongClick = { shareShelfFromDrawer(LibraryTab.ALL, targetSmart = shelf, name = shelf.name) },
+                modifier = Modifier.weight(1f)
             )
             TextButton(
                 onClick={ smartEditing=shelf; showSmartDialog=true },
@@ -1131,43 +1221,6 @@ Scaffold(topBar={ TopAppBar(navigationIcon={ IconButton(enabled=!bulkSaving, onC
         }
     }) { Text("Actions") }
 } else {
-    val canShareShelf = paged.itemCount > 0 && paged.loadState.refresh !is LoadState.Loading
-    IconButton(
-        enabled = canShareShelf && !shelfShareLoading && !preparingShelfShare,
-        onClick = {
-            if (!shelfShareLoading) {
-                val selectedTab = tab
-                val custom = selectedCustomId
-                val search = toFtsQuery(dbQry)
-                val smart = activeSmart
-                val rawSearch = dbQry
-                val name = customShelves.firstOrNull { it.id == selectedCustomId }?.name ?: activeSmart?.name ?: tab.title
-                shelfShareName = name
-                shelfShareIds = emptyList()
-                shelfShareLoading = true
-                scp.launch {
-                    try {
-                        val ids = withContext(Dispatchers.IO) { idsOnShelf(selectedTab, custom, search, smart, rawSearch) }
-                        if (ids.isEmpty()) {
-                            Toast.makeText(ctx, "This shelf has no books to share.", Toast.LENGTH_SHORT).show()
-                        } else {
-                            shelfShareIds = ids
-                            showShelfShareConfirm = true
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Toast.makeText(ctx, "Could not read this shelf: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
-                    } finally {
-                        shelfShareLoading = false
-                    }
-                }
-            }
-        }
-    ) {
-        if (shelfShareLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        else Icon(painterResource(R.drawable.ic_share), contentDescription = "Share shelf as ZIP")
-    }
     IconButton(onClick = {
         listMode = !listMode
         ThemePrefs.saveLibraryView(ctx, if (listMode) "list" else "grid")

@@ -7,6 +7,8 @@ Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 ### Added
 - **Reading journal (off by default).** Turn it on under **Settings → Additional features → Reading journal** and a **Reading journal** entry appears in the drawer, plus a journal button in book details. Each book gets a page of its own with its cover, an optional star rating, notes and favorite quotes; swipe to turn the pages or open **Covers** to pick a book. **Export** (and **Journal CSV** / **Journal PDF** / **Journal PDF (dark paper)** in Settings → Library maintenance) saves a CSV for the data or a keepsake PDF on cream or dark paper, one page per book. Ratings and notes travel in backups; while off, nothing is shown and nobody is asked to rate anything.
 - **Keep Original Book Style toggle.** The reader's appearance sheet now has a **Keep Original Book Style** switch. Off (the default) is **Custom style**, where the app's typeface, font size, line spacing and page margins override the EPUB's embedded settings; on keeps the publisher's own typeface and spacing and disables those layout controls. The choice is saved with reader settings, baked into backups, and reloads the page immediately when switched.
+### Changed
+- **Shelf sharing moved to a long press on the shelf itself.** Long-press a shelf in the library menu to share it as a ZIP archive; the share icon has left the library top bar so the header stays clean.
 ### Tests
 - Guardrails cover the toggle's persistence and page reload, the disabled layout controls, the unset preferences in original style and the advanced-on gating of the stylesheet overrides; the 516-test Python suite and Android unit tests pass.
 

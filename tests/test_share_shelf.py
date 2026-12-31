@@ -54,15 +54,20 @@ class ShareShelfSqlTest(unittest.TestCase):
 
 
 class ShareShelfWiringTest(unittest.TestCase):
-    def test_top_bar_share_shelf_action_and_confirmation(self):
+    def test_drawer_long_press_share_and_confirmation(self):
+        self.assertNotIn('contentDescription = "Share shelf as ZIP"', MAIN)
+        self.assertNotIn('val canShareShelf', MAIN)
         for token in (
             'var showShelfShareConfirm by remember { mutableStateOf(false) }',
             'var preparingShelfShare by remember { mutableStateOf(false) }',
             'var shelfShareLoading by remember { mutableStateOf(false) }',
             'var shelfShareIds by remember { mutableStateOf<List<Long>>(emptyList()) }',
             'var shelfShareName by remember { mutableStateOf("") }',
-            'val canShareShelf = paged.itemCount > 0 && paged.loadState.refresh !is LoadState.Loading',
-            'Icon(painterResource(R.drawable.ic_share), contentDescription = "Share shelf as ZIP")',
+            'fun shareShelfFromDrawer(targetTab: LibraryTab, targetCustom: Long? = null, targetSmart: SmartShelf? = null, name: String)',
+            'combinedClickable(onClick = onClick, onLongClick = onLongClick)',
+            'onLongClick = { shareShelfFromDrawer(t, name = t.title) }',
+            'onLongClick = { shareShelfFromDrawer(LibraryTab.ALL, targetCustom = shelf.id, name = shelf.name) }',
+            'onLongClick = { shareShelfFromDrawer(LibraryTab.ALL, targetSmart = shelf, name = shelf.name) }',
             'title = { Text("Share shelf as ZIP?") }',
             'will be packed into one ZIP archive named',
             'BookBundle.zipName(shelfLabel)',
@@ -78,8 +83,8 @@ class ShareShelfWiringTest(unittest.TestCase):
             'smart != null -> {',
             'val q = listOfNotNull(smart.query?.takeIf { it.isNotBlank() }, rawSearch.takeIf { it.isNotBlank() }).joinToString(" ")',
             'dao.getSmartIds(smart.status, smart.format, smart.series, smart.tag, q, showConvertedOriginals)',
-            'val name = customShelves.firstOrNull { it.id == selectedCustomId }?.name ?: activeSmart?.name ?: tab.title',
-            'idsOnShelf(selectedTab, custom, search, smart, rawSearch)',
+            'val rawSearch = when {',
+            'idsOnShelf(targetTab, targetCustom, search, targetSmart, rawSearch)',
         ):
             self.assertIn(token, MAIN)
         self.assertIn('suspend fun getSmartIds(status: String?, format: String?, series: String?, tag: String?, q: String, showConvertedOriginals: Boolean = false): List<Long>', DAO)
@@ -103,7 +108,7 @@ class ShareShelfWiringTest(unittest.TestCase):
     def test_guide_documents_sharing_a_shelf(self):
         for text in (GUIDE, DOC):
             self.assertIn('Share a shelf', text)
-            self.assertIn('share icon in the top bar', text)
+            self.assertIn('Long-press a shelf in the library menu', text)
             self.assertIn('one ZIP archive named after the shelf', text)
             self.assertIn('unpacks it back into a custom shelf named after the archive', text)
 
