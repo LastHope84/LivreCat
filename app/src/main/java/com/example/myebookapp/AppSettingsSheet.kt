@@ -60,6 +60,7 @@ fun AppSettingsBottomSheet(
     onReplayTutorial: () -> Unit = {},
     onArticleToEpubChange: (Boolean) -> Unit = {},
     onLocalSendChange: (Boolean) -> Unit = {},
+    onReadingJournalChange: (Boolean) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -93,6 +94,7 @@ fun AppSettingsBottomSheet(
     var pdfMetadata by remember { mutableStateOf(ThemePrefs.isPdfMetadataEnabled(context)) }
     var articleToEpub by remember { mutableStateOf(ThemePrefs.isArticleToEpubEnabled(context)) }
     var localsendEnabled by remember { mutableStateOf(ThemePrefs.isLocalSendEnabled(context)) }
+    var readingJournalEnabled by remember { mutableStateOf(ThemePrefs.isReadingJournalEnabled(context)) }
     var pdfRefreshStatus by remember { mutableStateOf<String?>(null) }
     var pdfRefreshing by remember { mutableStateOf(false) }
 
@@ -158,6 +160,26 @@ fun AppSettingsBottomSheet(
                                                     },
                                                     modifier = Modifier.weight(1f)
                                                 ) { Text("Export Bookmarks") }
+                                            }
+                                            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        scope.launch {
+                                                            runCatching { JournalExport.shareCsv(context, AppDatabase.getInstance(context).bookDao()) }
+                                                                .onFailure { Toast.makeText(context, "Could not export journal: ${it.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show() }
+                                                        }
+                                                    },
+                                                    modifier = Modifier.weight(1f)
+                                                ) { Text("Journal CSV") }
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        scope.launch {
+                                                            runCatching { JournalExport.sharePdf(context, AppDatabase.getInstance(context).bookDao()) }
+                                                                .onFailure { Toast.makeText(context, "Could not export journal: ${it.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show() }
+                                                        }
+                                                    },
+                                                    modifier = Modifier.weight(1f)
+                                                ) { Text("Journal PDF") }
                                             }
                                             Spacer(Modifier.height(8.dp))
 
@@ -357,6 +379,34 @@ fun AppSettingsBottomSheet(
                                                         ThemePrefs.saveLocalSendEnabled(context, it)
                                                         localsendEnabled = ThemePrefs.isLocalSendEnabled(context)
                                                         onLocalSendChange(localsendEnabled)
+                                                    }
+                                                )
+                                            }
+
+                                            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                                            SectionLabel("Reading journal")
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text("Enable reading journal", style = MaterialTheme.typography.bodyLarge)
+                                                    Text(
+                                                        "Adds Reading journal to the drawer and a journal button to book details: " +
+                                                            "a page per book with its cover, an optional star rating, your notes and favorite quotes, " +
+                                                            "exportable as CSV or a keepsake PDF. Off by default; while off it is hidden, " +
+                                                            "and nothing asks you to rate or review a book.",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                Switch(
+                                                    checked = readingJournalEnabled,
+                                                    onCheckedChange = {
+                                                        ThemePrefs.saveReadingJournalEnabled(context, it)
+                                                        readingJournalEnabled = ThemePrefs.isReadingJournalEnabled(context)
+                                                        onReadingJournalChange(readingJournalEnabled)
                                                     }
                                                 )
                                             }
@@ -693,7 +743,7 @@ fun AppSettingsBottomSheet(
                                 Column(Modifier.weight(1f)) {
                                     Text("Additional features", style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        "Read aloud, offline translation, Article → EPUB, LocalSend, book editor, PDF details, Send to Kindle",
+                                        "Read aloud, offline translation, Article → EPUB, LocalSend, reading journal, book editor, PDF details, Send to Kindle",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

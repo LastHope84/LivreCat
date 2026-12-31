@@ -99,6 +99,7 @@ object ThemePrefs {
     private const val KEY_ADVANCED_EDITING = "advanced_book_editing"
     private const val KEY_ARTICLE_TO_EPUB = "article_to_epub_enabled"
     private const val KEY_LOCALSEND = "localsend_enabled"
+    private const val KEY_READING_JOURNAL = "reading_journal_enabled"
     private const val KEY_TUTORIAL_SEEN = "first_run_tutorial_seen"
     private const val KEY_EMPTY_STARTER_DISMISSED = "empty_library_starter_dismissed"
     private const val KEY_LIBRARY_TIP_SEEN = "library_tip_seen"
@@ -188,6 +189,20 @@ object ThemePrefs {
     fun saveLocalSendEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_LOCALSEND, enabled).apply()
+    }
+
+    /**
+     * The reading journal (ratings, notes, quotes pages and their exports) is
+     * opt-in. While it is off, its drawer entry and book-detail button are
+     * hidden, so nobody is nudged to rate or review what they read.
+     */
+    fun isReadingJournalEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_READING_JOURNAL, false)
+
+    fun saveReadingJournalEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_READING_JOURNAL, enabled).apply()
     }
 
     fun hasSeenTutorial(context: Context): Boolean =

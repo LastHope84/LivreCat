@@ -31,7 +31,10 @@ data class BookEntity(
     // with Create a new EPUB; null for ordinary books.
     val sourceFormat: String? = null,
     // True for files received with Receive via LocalSend, so the automatic shelf can find them.
-    val receivedViaLocalSend: Boolean = false
+    val receivedViaLocalSend: Boolean = false,
+    // Personal reading journal: 0 means not rated yet, 1..5 stars once rated.
+    val rating: Int = 0,
+    val journalNotes: String? = null
 )
 
 @Fts4(contentEntity = BookEntity::class)
@@ -249,6 +252,10 @@ interface BookDao {
         return count
     }
     @Query("UPDATE books SET readingStatus = :status WHERE id = :id AND :status IN ('NEW', 'TBR', 'READING', 'FINISHED')") suspend fun setReadingStatus(id: Long, status: String): Int
+    @Query("UPDATE books SET rating = :rating WHERE id = :id AND :rating BETWEEN 0 AND 5") suspend fun setJournalRating(id: Long, rating: Int): Int
+    @Query("UPDATE books SET journalNotes = :notes WHERE id = :id") suspend fun setJournalNotes(id: Long, notes: String?): Int
+    @Query("SELECT * FROM books WHERE (:showConvertedOriginals OR NOT EXISTS (SELECT 1 FROM conversion_links cl WHERE cl.sourceBookId = books.id)) ORDER BY title COLLATE NOCASE, id") fun observeJournalBooks(showConvertedOriginals: Boolean = false): Flow<List<BookEntity>>
+    @Query("SELECT COUNT(*) FROM books WHERE rating > 0 OR (journalNotes IS NOT NULL AND trim(journalNotes) != '')") fun observeJournalledCount(): Flow<Int>
 
     // Automatic transitions change only the shelf, never the ebook or other metadata.
     @Query("UPDATE books SET readingStatus = 'READING' WHERE uriString = :uri AND readingStatus IN ('NEW', 'TBR')")
@@ -484,7 +491,7 @@ interface BookDao {
     }
 }
 
-@Database(entities = [BookEntity::class, BookFtsEntity::class, CustomShelf::class, CustomShelfBook::class, ConversionLink::class, QuoteEntity::class, BookmarkEntity::class, PdfAnnotationEntity::class, ReadingSessionEntity::class, RemovedBook::class], version = 18, exportSchema = false)
+@Database(entities = [BookEntity::class, BookFtsEntity::class, CustomShelf::class, CustomShelfBook::class, ConversionLink::class, QuoteEntity::class, BookmarkEntity::class, PdfAnnotationEntity::class, ReadingSessionEntity::class, RemovedBook::class], version = 19, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
     companion object {
@@ -560,7 +567,11 @@ abstract class AppDatabase : RoomDatabase() {
         internal val M1718 = object : Migration(17, 18) { override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE books ADD COLUMN receivedViaLocalSend INTEGER NOT NULL DEFAULT 0")
         } }
-        fun getInstance(context: Context): AppDatabase = INSTANCE ?: synchronized(this) { INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "my_ebook_library.db").addMigrations(M12, M23, M34, M45, M56, M67, M78, M89, M910, M1011, M1112, M1213, M1314, M1415, M1516, M1617, M1718).build().also { INSTANCE = it } }
+        internal val M1819 = object : Migration(18, 19) { override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE books ADD COLUMN rating INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE books ADD COLUMN journalNotes TEXT")
+        } }
+        fun getInstance(context: Context): AppDatabase = INSTANCE ?: synchronized(this) { INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "my_ebook_library.db").addMigrations(M12, M23, M34, M45, M56, M67, M78, M89, M910, M1011, M1112, M1213, M1314, M1415, M1516, M1617, M1718, M1819).build().also { INSTANCE = it } }
     }
 }
 fun toFtsQuery(raw: String): String? {

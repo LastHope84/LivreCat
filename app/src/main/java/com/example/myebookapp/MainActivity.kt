@@ -304,7 +304,7 @@ var browseBooks by remember { mutableStateOf<List<BookEntity>>(emptyList()) }
 var showStats by remember { mutableStateOf(false) }
 var showTextSearch by remember { mutableStateOf(false) }
 var indexedBookCount by remember { mutableStateOf(0) }
-var showSet by remember { mutableStateOf(false) }; var showVisibility by remember { mutableStateOf(false) }; var showFolders by remember { mutableStateOf(false) }; var showRemoved by remember { mutableStateOf(false) }; var showGuide by rememberSaveable { mutableStateOf(false) }; var guideTopic by remember { mutableStateOf<String?>(null) }; var guideOpenedFromSettings by rememberSaveable { mutableStateOf(false) }; var selMode by remember { mutableStateOf(false) }; var selIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+var showSet by remember { mutableStateOf(false) }; var showVisibility by remember { mutableStateOf(false) }; var showFolders by remember { mutableStateOf(false) }; var showRemoved by remember { mutableStateOf(false) }; var showJournal by remember { mutableStateOf(false) }; var journalBookId by remember { mutableStateOf<Long?>(null) }; var showGuide by rememberSaveable { mutableStateOf(false) }; var guideTopic by remember { mutableStateOf<String?>(null) }; var guideOpenedFromSettings by rememberSaveable { mutableStateOf(false) }; var selMode by remember { mutableStateOf(false) }; var selIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
 var showTutorial by rememberSaveable { mutableStateOf(!ThemePrefs.hasSeenTutorial(ctx)) }
 var emptyStarterDismissed by remember { mutableStateOf(ThemePrefs.isEmptyStarterDismissed(ctx)) }
 var tipSeen by remember { mutableStateOf(ThemePrefs.hasSeenLibraryTip(ctx)) }
@@ -314,6 +314,7 @@ var articleInitialUrl by remember { mutableStateOf("") }
 var articleMode by remember { mutableStateOf(ArticleInputMode.AUTO) }
 var articleToEpubEnabled by remember { mutableStateOf(ThemePrefs.isArticleToEpubEnabled(ctx)) }
 var localsendEnabled by remember { mutableStateOf(ThemePrefs.isLocalSendEnabled(ctx)) }
+var journalEnabled by remember { mutableStateOf(ThemePrefs.isReadingJournalEnabled(ctx)) }
 var showLocalSendReceive by remember { mutableStateOf(false) }
 var localSendBook by remember { mutableStateOf<BookEntity?>(null) }
 LaunchedEffect(MainActivity.pendingArticleUrl) {
@@ -826,6 +827,16 @@ if (showFolders) {
     FolderManagementScreen(onClose = { showFolders = false; scp.launch { drw.open() } })
     return
 }
+if (showJournal && journalEnabled) {
+    ReadingJournalScreen(
+        dao = dao,
+        initialBookId = journalBookId,
+        onClose = { showJournal = false; journalBookId = null; scp.launch { drw.open() } },
+        onOpenBook = { book -> openInReader(ctx, book) },
+        onOpenQuote = { book, quote -> openInReader(ctx, book, quote) }
+    )
+    return
+}
 if (showRemoved) {
     RemovedBooksScreen(onClose = { showRemoved = false })
     return
@@ -991,6 +1002,11 @@ if (tabCount(LibraryTab.CREATED) > 0) {
 }
 if (tabCount(LibraryTab.LOCALSEND) > 0) {
     DrawerTabItem(LibraryTab.LOCALSEND, tabCount(LibraryTab.LOCALSEND), selectedCustomId == null && activeSmartId == null && tab == LibraryTab.LOCALSEND) { selectTab(LibraryTab.LOCALSEND) }
+}
+
+if (journalEnabled) {
+    Spacer(Modifier.height(8.dp)); HorizontalDivider()
+    DrawerAction("Reading journal") { scp.launch { drw.close() }; journalBookId = null; showJournal = true }
 }
 
 Spacer(Modifier.height(8.dp)); HorizontalDivider()
@@ -1361,6 +1377,7 @@ if (showSet) AppSettingsBottomSheet(
     { showSet = false; showTutorial = true },
     { articleToEpubEnabled = it },
     { localsendEnabled = it },
+    { journalEnabled = it },
     { showSet = false }
 )
 if (showTutorial) WelcomeTutorialDialog(
@@ -1663,6 +1680,7 @@ quoteCount = quoteCount,
 onQuotes = { selB = null; quotesBook = b },
 bookmarkCount = bookmarkCount,
 onBookmarks = { selB = null; bookmarksBook = b },
+onJournal = if (journalEnabled) { { selB = null; journalBookId = b.id; showJournal = true } } else null,
 onLocalSend = if (localsendEnabled) {
     { selB = null; localSendBook = b }
 } else null

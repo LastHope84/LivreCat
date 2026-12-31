@@ -79,7 +79,7 @@ class SourceFormatSqlTest(unittest.TestCase):
 
 class SourceFormatWiringTest(unittest.TestCase):
     def test_schema_migration_adds_source_format(self):
-        self.assertEqual(VERSION, 18)
+        self.assertEqual(VERSION, 19)
         self.assertIn('val sourceFormat: String? = null', DB)
         self.assertIn('Migration(14, 15)', DB)
         self.assertIn('M1415', DB)

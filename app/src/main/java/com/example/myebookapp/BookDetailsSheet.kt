@@ -38,6 +38,7 @@ fun BookDetailsBottomSheet(
     onQuotes: () -> Unit = {},
     bookmarkCount: Int = 0,
     onBookmarks: () -> Unit = {},
+    onJournal: (() -> Unit)? = null,
     onLocalSend: (() -> Unit)? = null
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -139,6 +140,9 @@ fun BookDetailsBottomSheet(
             if (hasCustomShelves) {
                 OutlinedButton(onClick = onCustomShelves, modifier = Modifier.fillMaxWidth()) { Text("Custom shelves…") }
             }
+            if (onJournal != null) {
+                OutlinedButton(onClick = onJournal, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Reading journal") }
+            }
             Text("Change status", modifier = Modifier.fillMaxWidth().padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
             listOf(
                 listOf("NEW" to "Unclassified", "TBR" to "To Read"),
@@ -159,6 +163,7 @@ fun BookDetailsBottomSheet(
             Spacer(Modifier.height(12.dp)); HorizontalDivider(); Spacer(Modifier.height(12.dp))
             MetadataRow("Title", b.title)
             MetadataRow("Author", b.author)
+            if (b.rating > 0) MetadataRow("Rating", "★".repeat(b.rating) + "☆".repeat(5 - b.rating))
             if (!b.series.isNullOrBlank()) {
                 val idx = b.seriesIndex?.let { if(it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "?"
                 MetadataRow("Series", "${b.series} [#$idx]")
