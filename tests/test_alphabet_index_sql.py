@@ -24,7 +24,8 @@ CREATE TABLE books(id INTEGER PRIMARY KEY, uriString TEXT, fileName TEXT,
   coverPath TEXT, lastLocatorJson TEXT, progressPercent REAL,
   lastOpenedAt INTEGER, metadataExtracted INTEGER, series TEXT,
   seriesIndex REAL, tags TEXT, isFavorite INTEGER, readingStatus TEXT,
-  metadataEdited INTEGER, exportCoverPath TEXT, scanRootUri TEXT, scanParentId TEXT);
+  metadataEdited INTEGER, exportCoverPath TEXT, scanRootUri TEXT, scanParentId TEXT,
+  journalOnly INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE custom_shelves(id INTEGER PRIMARY KEY, name TEXT);
 CREATE TABLE custom_shelf_books(shelfId INTEGER, bookId INTEGER,
   PRIMARY KEY(shelfId, bookId), FOREIGN KEY(bookId) REFERENCES books(id) ON DELETE CASCADE);

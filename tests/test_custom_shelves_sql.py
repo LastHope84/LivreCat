@@ -22,9 +22,9 @@ class CustomShelvesSqlTests(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(':memory:')
         self.db.execute('PRAGMA foreign_keys=ON')
-        self.db.execute('CREATE TABLE books (id INTEGER PRIMARY KEY, uriString TEXT UNIQUE, title TEXT, author TEXT, publisher TEXT, series TEXT, tags TEXT, isFavorite INTEGER, readingStatus TEXT, progressPercent REAL, lastLocatorJson TEXT, lastOpenedAt INTEGER)')
+        self.db.execute('CREATE TABLE books (id INTEGER PRIMARY KEY, uriString TEXT UNIQUE, title TEXT, author TEXT, publisher TEXT, series TEXT, tags TEXT, isFavorite INTEGER, readingStatus TEXT, progressPercent REAL, lastLocatorJson TEXT, lastOpenedAt INTEGER, journalOnly INTEGER NOT NULL DEFAULT 0)')
         self.db.execute('CREATE VIRTUAL TABLE books_fts USING fts4(content=`books`, author, publisher, series, tags, title)')
-        self.db.executemany('INSERT INTO books VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+        self.db.executemany('INSERT INTO books VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)', [
             (1, 'uri:1', 'Alpha', 'Ada', 'Pub', 'Saga', 'magic', 1, 'READING', 0.75, 'locator', 100),
             (2, 'uri:2', 'Beta', 'Bob', 'Pub', None, None, 0, 'FINISHED', 1.0, 'other', 200)])
         self.db.execute("INSERT INTO books_fts(books_fts) VALUES ('rebuild')")
@@ -50,7 +50,7 @@ class CustomShelvesSqlTests(unittest.TestCase):
         self.db.execute('DELETE FROM custom_shelf_books WHERE shelfId=1 AND bookId=1')
         self.assertEqual(self.db.execute('SELECT * FROM custom_shelf_books WHERE bookId=1').fetchall(), [(2, 1)])
         self.assertEqual(self.db.execute('SELECT * FROM books ORDER BY id').fetchall(), self.before)
-        self.db.execute("INSERT OR IGNORE INTO books VALUES (3, 'uri:1', 'replacement', '', '', NULL, NULL, 0, 'NEW', 0, NULL, 0)")
+        self.db.execute("INSERT OR IGNORE INTO books VALUES (3, 'uri:1', 'replacement', '', '', NULL, NULL, 0, 'NEW', 0, NULL, 0, 0)")
         self.assertEqual(self.db.execute('SELECT * FROM books ORDER BY id').fetchall(), self.before)
         self.assertEqual(self.db.execute('SELECT * FROM custom_shelf_books WHERE bookId=1').fetchall(), [(2, 1)])
 

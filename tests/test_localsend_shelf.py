@@ -27,7 +27,8 @@ class LocalSendShelfSqlTest(unittest.TestCase):
             CREATE TABLE books (
                 id INTEGER PRIMARY KEY, uriString TEXT UNIQUE, title TEXT, author TEXT,
                 publisher TEXT, series TEXT, tags TEXT, sourceFormat TEXT,
-                receivedViaLocalSend INTEGER NOT NULL DEFAULT 0, lastOpenedAt INTEGER
+                receivedViaLocalSend INTEGER NOT NULL DEFAULT 0, lastOpenedAt INTEGER,
+                journalOnly INTEGER NOT NULL DEFAULT 0
             );
             CREATE TABLE conversion_links (sourceBookId INTEGER, outputBookId INTEGER);
             CREATE VIRTUAL TABLE books_fts USING fts4(content=`books`, author, publisher, series, tags, title);
@@ -77,7 +78,7 @@ class LocalSendShelfSqlTest(unittest.TestCase):
 
     def test_schema_migration_adds_received_flag(self):
         self.assertIn('val receivedViaLocalSend: Boolean = false', DB)
-        self.assertIn('version = 20', DB)
+        self.assertIn('version = 22', DB)
         self.assertIn('Migration(17, 18)', DB)
         self.assertIn('ALTER TABLE books ADD COLUMN receivedViaLocalSend INTEGER NOT NULL DEFAULT 0', DB)
         self.assertIn('M1718', DB)

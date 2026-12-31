@@ -306,7 +306,9 @@ object BackupRestore {
         put("receivedViaLocalSend", receivedViaLocalSend)
         put("rating", rating)
         put("journalNotes", journalNotes ?: JSONObject.NULL)
+        put("journalOpinion", journalOpinion ?: JSONObject.NULL)
         put("inJournal", inJournal)
+        put("journalOnly", journalOnly)
     }
 
     private fun JSONObject.toBook(): BookEntity? {
@@ -320,6 +322,7 @@ object BackupRestore {
         val seriesIndex = optDouble("seriesIndex", Double.NaN)
         val rating = optInt("rating", 0).coerceIn(0, 5)
         val journalNotes = optStringOrNull("journalNotes")
+        val journalOpinion = optStringOrNull("journalOpinion")
         return BookEntity(
             id = id,
             uriString = uri,
@@ -350,7 +353,9 @@ object BackupRestore {
             receivedViaLocalSend = optBoolean("receivedViaLocalSend", false),
             rating = rating,
             journalNotes = journalNotes,
-            inJournal = if (has("inJournal")) optBoolean("inJournal", false) else (rating > 0 || !journalNotes.isNullOrBlank())
+            journalOpinion = journalOpinion,
+            inJournal = if (has("inJournal")) optBoolean("inJournal", false) else (rating > 0 || !journalNotes.isNullOrBlank() || !journalOpinion.isNullOrBlank()),
+            journalOnly = optBoolean("journalOnly", false)
         )
     }
 

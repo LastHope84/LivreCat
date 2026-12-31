@@ -54,7 +54,7 @@ class ScanProgressPersistenceTest(unittest.TestCase):
         self.assertIn('filesFoundInPass = totals.first', body)
         self.assertIn('metadataLeft = totals.third', body)
         db = (ROOT / 'app/src/main/java/com/example/myebookapp/BookDatabase.kt').read_text()
-        self.assertIn('@Query("SELECT COUNT(*) FROM books") suspend fun countAllBooks(): Int', db)
+        self.assertIn('@Query("SELECT COUNT(*) FROM books WHERE books.journalOnly = 0") suspend fun countAllBooks(): Int', db)
 
     def test_stop_and_complete_clear_the_saved_counters(self):
         stop = SCANNER.index('fun stopScan(')

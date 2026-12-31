@@ -11,6 +11,7 @@ class JournalExportTest {
         author: String,
         rating: Int = 0,
         notes: String? = null,
+        opinion: String? = null,
         status: String = "NEW",
         progress: Double = 0.0
     ) = BookEntity(
@@ -32,7 +33,8 @@ class JournalExportTest {
         metadataExtracted = true,
         readingStatus = status,
         rating = rating,
-        journalNotes = notes
+        journalNotes = notes,
+        journalOpinion = opinion
     )
 
     @Test
@@ -43,6 +45,7 @@ class JournalExportTest {
             author = "Jane",
             rating = 4,
             notes = "First line\nSecond line",
+            opinion = "A thoughtful opinion",
             status = "READING",
             progress = 0.5
         )
@@ -54,15 +57,15 @@ class JournalExportTest {
         )
         val csv = JournalExport.journalCsv(listOf(b), quotes)
         val lines = csv.split("\r\n")
-        assertEquals("Title,Author,Rating,Status,Progress %,Notes,Favorite quotes", lines[0])
+        assertEquals("Title,Author,Rating,Status,Progress %,Notes,Thoughts & opinions,Favorite quotes", lines[0])
         assertTrue(csv.contains("\"A, \"\"B\"\"\""))
-        assertTrue(csv.contains("Jane,4,Reading · 50%,50,\"First line\nSecond line\","))
+        assertTrue(csv.contains("Jane,4,Reading · 50%,50,\"First line\nSecond line\",A thoughtful opinion,"))
         assertTrue(csv.contains("\"\u201CHello, world\u201D — note: my thought | \u201CHe said 'shh'\u201D\""))
     }
 
     @Test
     fun unratedBookLeavesRatingBlankAndQuotesEmpty() {
         val csv = JournalExport.journalCsv(listOf(book(id = 2, title = "Plain", author = "Ada")), emptyMap())
-        assertTrue(csv.contains("Plain,Ada,,Unclassified,0,," + "\r\n"))
+        assertTrue(csv.contains("Plain,Ada,,Unclassified,0,,," + "\r\n"))
     }
 }

@@ -18,14 +18,14 @@ def query_for(name):
 class RecentAndFavorites(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(':memory:')
-        self.db.execute('CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, isFavorite INTEGER, readingStatus TEXT)')
+        self.db.execute('CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, isFavorite INTEGER, readingStatus TEXT, journalOnly INTEGER NOT NULL DEFAULT 0)')
         self.assertEqual(len(STATEMENTS_45), 2)
         for sql in STATEMENTS_45:
             self.db.execute(sql)
         self.db.execute('CREATE VIRTUAL TABLE books_fts USING fts4(title)')
         for i in range(1, 71):
             title = 'needle' if i in (1, 30, 69) else 'other'
-            self.db.execute('INSERT INTO books VALUES (?, ?, ?, ?)', (i, title, i % 2, 'READING' if i % 3 == 0 else 'TBR'))
+            self.db.execute('INSERT INTO books(id, title, isFavorite, readingStatus) VALUES (?, ?, ?, ?)', (i, title, i % 2, 'READING' if i % 3 == 0 else 'TBR'))
             self.db.execute('INSERT INTO books_fts(rowid,title) VALUES (?,?)', (i,title))
         self.db.commit()
 

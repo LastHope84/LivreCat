@@ -30,7 +30,7 @@ class CreatedShelfSqlTest(unittest.TestCase):
             CREATE TABLE books (
                 id INTEGER PRIMARY KEY, uriString TEXT UNIQUE, title TEXT, author TEXT,
                 publisher TEXT, series TEXT, tags TEXT,
-                sourceFormat TEXT, lastOpenedAt INTEGER
+                sourceFormat TEXT, lastOpenedAt INTEGER, journalOnly INTEGER NOT NULL DEFAULT 0
             );
             CREATE TABLE conversion_links (sourceBookId INTEGER, outputBookId INTEGER);
             CREATE VIRTUAL TABLE books_fts USING fts4(content=`books`, author, publisher, series, tags, title);
@@ -82,7 +82,7 @@ class CreatedShelfWiringTest(unittest.TestCase):
         self.assertIn('Migration(15, 16)', DB)
         self.assertIn('UPDATE books SET sourceFormat = \'CREATED\' WHERE sourceFormat IS NULL AND uriString LIKE \'%/created_epubs/%\'', DB)
         self.assertIn('M1516', DB)
-        self.assertIn('version = 20', DB)
+        self.assertIn('version = 22', DB)
 
     def test_created_files_are_app_owned_and_survive_backup(self):
         self.assertIn('File(context.filesDir, "created_epubs")', APPFILES)

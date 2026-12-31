@@ -3,6 +3,13 @@
 Notable changes to MyEbookApp, newest first. Versions follow `versionName` in
 `version.properties`; stable releases are also tagged `vX.Y.Z` on GitHub.
 
+## [2.3.23]
+### Added
+- **Thoughts & opinions in the reading journal.** Each journal page now has a separate **Thoughts & opinions** box under **Notes**, for your personal reactions and opinions about a book. It saves automatically, travels in backups, and appears in the CSV and cream/dark keepsake PDF exports alongside the rating, notes and quotes.
+- **Journal pages survive book deletion.** Removing a book from the library or deleting its file keeps its journal page as an independent entry, with its own copy of the cover, rating, notes, thoughts, opinions and quotes; the book disappears from library lists and its other library data is removed. Removing a standalone journal page deletes it completely. Books not in the journal are still deleted completely, with backups able to restore them.
+### Tests
+- Guardrails cover the new journal fields and migrations (app DB v22), independent journal entries, cover preservation, deletion paths, backup round-trip, UI field and export columns; the 523-test Python suite and Android unit tests pass.
+
 ## [2.3.22]
 ### Added
 - **Remove from journal** on every journal page. A book added by mistake can be taken out of the journal with a confirmation; its rating, notes and quotes are kept, and it stays in the library. Removing the last page turns back safely to the previous one.

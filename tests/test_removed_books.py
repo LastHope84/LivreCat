@@ -20,7 +20,7 @@ _start = DB.index('CREATE TABLE IF NOT EXISTS `removed_books`')
 REMOVED_DDL = DB[_start:DB.index(')"', _start) + 1]
 
 SCHEMA = '''
-CREATE TABLE books(id INTEGER PRIMARY KEY, uriString TEXT UNIQUE, fileName TEXT);
+CREATE TABLE books(id INTEGER PRIMARY KEY, uriString TEXT UNIQUE, fileName TEXT, journalOnly INTEGER NOT NULL DEFAULT 0);
 ''' + REMOVED_DDL + ';\n'
 
 

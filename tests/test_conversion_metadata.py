@@ -15,13 +15,13 @@ class ConversionMetadataTests(unittest.TestCase):
         self.db.execute('PRAGMA foreign_keys=ON')
         self.db.executescript('''
           CREATE TABLE books(id INTEGER PRIMARY KEY, uriString TEXT UNIQUE, format TEXT,
-            isFavorite INTEGER, readingStatus TEXT, title TEXT);
+            isFavorite INTEGER, readingStatus TEXT, title TEXT, journalOnly INTEGER NOT NULL DEFAULT 0);
           CREATE TABLE custom_shelves(id INTEGER PRIMARY KEY);
           CREATE TABLE custom_shelf_books(shelfId INTEGER REFERENCES custom_shelves(id),
             bookId INTEGER REFERENCES books(id), PRIMARY KEY(shelfId, bookId));
           CREATE TABLE conversion_links(sourceBookId INTEGER PRIMARY KEY REFERENCES books(id),
             outputBookId INTEGER REFERENCES books(id));
-          INSERT INTO books VALUES(1, 'source', 'MOBI', 1, 'READING', 'original');
+          INSERT INTO books(id, uriString, format, isFavorite, readingStatus, title) VALUES(1, 'source', 'MOBI', 1, 'READING', 'original');
           INSERT INTO custom_shelves VALUES(10), (11), (12);
           INSERT INTO custom_shelf_books VALUES(10, 1), (11, 1);
         ''')
@@ -49,7 +49,7 @@ class ConversionMetadataTests(unittest.TestCase):
         self.assertEqual(('original',), self.db.execute('SELECT title FROM books WHERE id=1').fetchone())
 
     def test_existing_output_is_not_modified_or_merged(self):
-        self.db.execute("INSERT INTO books VALUES(2, 'output', 'EPUB', 0, 'FINISHED', 'user title')")
+        self.db.execute("INSERT INTO books(uriString, format, isFavorite, readingStatus, title) VALUES('output', 'EPUB', 0, 'FINISHED', 'user title')")
         self.db.execute('INSERT INTO custom_shelf_books VALUES(12, 2)')
         self.db.commit()
         self.assertEqual(2, self.simulate_transaction())

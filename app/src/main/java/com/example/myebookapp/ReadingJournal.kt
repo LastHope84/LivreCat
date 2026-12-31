@@ -48,8 +48,8 @@ private enum class JournalView { PAGES, GRID }
 
 /**
  * A reading journal laid out like a little book of its own: each book you add
- * sits on a page with its cover, a star rating, room for notes and the passages
- * saved for it. Swiping turns the page; Grid picks a cover to jump to.
+ * sits on a page with its cover, a star rating, room for notes, personal
+ * thoughts and opinions, and the passages saved for it. Swiping turns the page; Grid picks a cover to jump to.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -179,7 +179,7 @@ fun ReadingJournalScreen(
                     Text("Your reading journal is waiting", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Tap + Add above and pick a book from your library; it gets a page here for its cover, a star rating, your notes and favorite quotes.",
+                        "Tap + Add above and pick a book from your library; it gets a page here for its cover, a star rating, your notes, thoughts and favorite quotes.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -239,7 +239,20 @@ private fun JournalPages(
                     onRemove = {
                         scope.launch {
                             try {
-                                withContext(Dispatchers.IO) { dao.setInJournal(book.id, false) }
+                                withContext(Dispatchers.IO) {
+                                    if (book.journalOnly) {
+                                        // The book file is already gone; removing the journal page removes it entirely.
+                                        val cover = book.coverPath
+                                        val exportCover = book.exportCoverPath
+                                        dao.deleteById(book.id)
+                                        if (!cover.isNullOrBlank() && dao.countCoverReferences(cover) == 0) {
+                                            runCatching { File(cover).delete() }
+                                        }
+                                        exportCover?.let { runCatching { File(it).delete() } }
+                                    } else {
+                                        dao.setInJournal(book.id, false)
+                                    }
+                                }
                                 Toast.makeText(ctx, "Removed from reading journal.", Toast.LENGTH_SHORT).show()
                             } catch (e: Exception) {
                                 Toast.makeText(ctx, "Could not remove from the journal: ${e.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
@@ -360,6 +373,8 @@ private fun JournalPage(
     val quotes by remember(book.id) { dao.observeQuotes(book.id) }.collectAsState(initial = emptyList())
     var notes by remember(book.id) { mutableStateOf(book.journalNotes.orEmpty()) }
     var saveJob by remember(book.id) { mutableStateOf<Job?>(null) }
+    var opinion by remember(book.id) { mutableStateOf(book.journalOpinion.orEmpty()) }
+    var opinionSaveJob by remember(book.id) { mutableStateOf<Job?>(null) }
     var rating by remember(book.id) { mutableStateOf(book.rating) }
     val ratingLock = remember(book.id) { Mutex() }
     var showAddQuote by remember(book.id) { mutableStateOf(false) }
@@ -375,6 +390,15 @@ private fun JournalPage(
         saveJob = scope.launch {
             delay(500)
             withContext(Dispatchers.IO) { dao.setJournalNotes(book.id, text.trim().ifEmpty { null }) }
+        }
+    }
+
+    fun updateOpinion(text: String) {
+        opinion = text
+        opinionSaveJob?.cancel()
+        opinionSaveJob = scope.launch {
+            delay(500)
+            withContext(Dispatchers.IO) { dao.setJournalOpinion(book.id, text.trim().ifEmpty { null }) }
         }
     }
 
@@ -464,6 +488,18 @@ private fun JournalPage(
                 )
                 Spacer(Modifier.height(16.dp))
 
+                Text("Thoughts & opinions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = opinion,
+                    onValueChange = ::updateOpinion,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                    placeholder = { Text("What did you think? Your reactions and opinions") },
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Spacer(Modifier.height(16.dp))
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Favorite quotes",
@@ -483,14 +519,24 @@ private fun JournalPage(
                     quotes.forEach { quote ->
                         QuoteCard(
                             quote = quote,
-                            onOpen = { onOpenQuote(quote) },
+                            onOpen = if (book.journalOnly) null else ({ onOpenQuote(quote) }),
                             onDelete = { quoteToDelete = quote }
                         )
                     }
                 }
             }
             Spacer(Modifier.height(14.dp))
-            OutlinedButton(onClick = onOpenBook, modifier = Modifier.fillMaxWidth()) { Text("Open book") }
+            if (book.journalOnly) {
+                Text(
+                    "The book file is no longer in your library. This journal page keeps its cover and everything you wrote.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                OutlinedButton(onClick = onOpenBook, modifier = Modifier.fillMaxWidth()) { Text("Open book") }
+            }
             TextButton(
                 onClick = { confirmRemove = true },
                 modifier = Modifier.fillMaxWidth()
@@ -533,10 +579,14 @@ private fun JournalPage(
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { Text("Remove from journal?") },
+            title = { Text(if (book.journalOnly) "Remove this journal page?" else "Remove from journal?") },
             text = {
                 Text(
-                    "\"${book.title}\" will leave your journal. Your rating, notes and quotes are kept, and the book stays in your library."
+                    if (book.journalOnly) {
+                        "This page is no longer tied to a book file. Removing it deletes its cover, rating, notes, thoughts, opinions and quotes."
+                    } else {
+                        "\"${book.title}\" will leave your journal. Your rating, notes, thoughts and quotes are kept, and the book stays in your library."
+                    }
                 )
             },
             confirmButton = {
@@ -568,7 +618,7 @@ private fun JournalPage(
 }
 
 @Composable
-private fun QuoteCard(quote: QuoteEntity, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun QuoteCard(quote: QuoteEntity, onOpen: (() -> Unit)?, onDelete: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f))
@@ -592,8 +642,10 @@ private fun QuoteCard(quote: QuoteEntity, onOpen: () -> Unit, onDelete: () -> Un
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onOpen) {
-                    Text(if (quote.locatorJson != null || quote.pageIndex != null) "Open passage" else "Open book")
+                if (onOpen != null) {
+                    TextButton(onClick = onOpen) {
+                        Text(if (quote.locatorJson != null || quote.pageIndex != null) "Open passage" else "Open book")
+                    }
                 }
                 TextButton(onClick = onDelete) {
                     Text("Remove", color = MaterialTheme.colorScheme.error)

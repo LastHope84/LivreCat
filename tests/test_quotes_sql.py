@@ -24,7 +24,7 @@ ENTITY = re.search(r'data class QuoteEntity\((.*?)\n\)', DB, re.S).group(1)
 ENTITY_COLUMNS = re.findall(r'val (\w+):', ENTITY)
 
 SCHEMA = '''
-CREATE TABLE books(id INTEGER PRIMARY KEY, title TEXT, author TEXT);
+CREATE TABLE books(id INTEGER PRIMARY KEY, title TEXT, author TEXT, journalOnly INTEGER NOT NULL DEFAULT 0);
 ''' + QUOTES_DDL + ';\n'
 
 

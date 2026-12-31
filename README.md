@@ -84,18 +84,26 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); the reader's own guide 
   (**Cancel** or Back returns to the journal). You can also add with **Add to Reading journal** in
   book details, or by long-pressing books and choosing **Add to reading journal** in **Actions**.
   **Remove from journal** at the bottom of a book's page (after a confirmation) or **Remove from
-  reading journal** in Actions takes them out again; ratings, notes and quotes are kept. Each added
+  reading journal** in Actions takes them out again; ratings, notes, thoughts and quotes are kept. Each added
   book gets its own
-  book-like page: its cover, an optional 1–5 star rating, a notes field and its favorite quotes
+  book-like page: its cover, an optional 1–5 star rating, a **Notes** field, a separate
+  **Thoughts & opinions** box for personal reactions and opinions, and its favorite quotes
   (highlights from the reader gather there automatically, or add a line by hand). Swipe to turn
   the pages, or open **Covers** to pick any book on the shelf.
+- **Journal pages survive deletion**: if a book in the journal is removed from the library or its
+  file is deleted, its journal page stays as an independent entry with its own copy of the cover,
+  rating, notes, thoughts, opinions and quotes, while the book leaves library lists. Removing that
+  standalone page from the journal deletes it entirely. Books that are not in the journal are
+  deleted completely as before (backups can still restore them).
 - **Export**: **Export** in the journal — or **Journal CSV**, **Journal PDF** and **Journal PDF
   (dark paper)** in **Settings → Library maintenance** — saves the journal as a CSV for the data,
-  or as a keepsake PDF with one page per book, on either cream paper or dark paper. All are shared
+  or as a keepsake PDF with one page per book (rating, Notes, Thoughts & opinions and quotes), on
+  either cream paper or dark paper. All are shared
   through Android's share sheet and kept in `Downloads/MyEbookApp`.
 - Off by default and hidden while off, so nobody is asked to rate or review what they read unless
-  they switch it on. Journal membership, ratings and notes are stored with the book and travel in
-  backups; books that already had ratings or notes stay in the journal when it becomes curated.
+  they switch it on. Journal membership, ratings, notes and thoughts are stored with the book and travel in
+  backups; books that already had ratings or notes stay in the journal when it becomes curated, and
+  detached journal pages travel in backups with their covers.
 
 ### The book itself
 

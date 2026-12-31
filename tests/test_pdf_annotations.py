@@ -25,7 +25,7 @@ VERSION = int(re.search(r'version = (\d+)', DB).group(1))
 
 class PdfAnnotationSchemaTest(unittest.TestCase):
     def test_migration_creates_the_annotations_table(self):
-        self.assertEqual(VERSION, 20)
+        self.assertEqual(VERSION, 22)
         self.assertIn('data class PdfAnnotationEntity(', DB)
         self.assertIn('tableName = "pdf_annotations"', DB)
         self.assertIn('Migration(16, 17)', DB)

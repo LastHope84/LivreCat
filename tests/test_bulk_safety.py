@@ -28,7 +28,7 @@ class BulkSafety(unittest.TestCase):
         self.db = sqlite3.connect(':memory:')
         self.db.execute('PRAGMA foreign_keys=ON')
         self.db.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 999)
-        self.db.executescript('''CREATE TABLE books(id INTEGER PRIMARY KEY, isFavorite INTEGER NOT NULL DEFAULT 0, readingStatus TEXT NOT NULL DEFAULT 'NEW');
+        self.db.executescript('''CREATE TABLE books(id INTEGER PRIMARY KEY, isFavorite INTEGER NOT NULL DEFAULT 0, readingStatus TEXT NOT NULL DEFAULT 'NEW', journalOnly INTEGER NOT NULL DEFAULT 0);
           CREATE TABLE custom_shelves(id INTEGER PRIMARY KEY);
           CREATE TABLE custom_shelf_books(shelfId INTEGER REFERENCES custom_shelves(id), bookId INTEGER REFERENCES books(id), PRIMARY KEY(shelfId, bookId));
           INSERT INTO custom_shelves VALUES (1);''')

@@ -21,7 +21,7 @@ QUERIES = {name: sql for sql, name in re.findall(r'@Query\("([^"\n]*)"\) (?:susp
 SCHEMA = '''
 CREATE TABLE books(id INTEGER PRIMARY KEY, format TEXT, title TEXT, author TEXT,
   metadataEdited INTEGER, uriString TEXT, fileName TEXT, fileSize INTEGER,
-  lastModified INTEGER);
+  lastModified INTEGER, journalOnly INTEGER NOT NULL DEFAULT 0);
 '''
 
 BOOKS = [

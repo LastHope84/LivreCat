@@ -53,9 +53,9 @@ class Guards(unittest.TestCase):
         queries = re.findall(r'@Query\("(UPDATE books SET readingStatus = \'(?:READING|FINISHED)\'.*?)"\)', DAO)
         self.assertEqual(len(queries), 2)
         db = sqlite3.connect(':memory:')
-        db.execute('CREATE TABLE books (uriString TEXT, readingStatus TEXT, title TEXT)')
+        db.execute('CREATE TABLE books (uriString TEXT, readingStatus TEXT, title TEXT, journalOnly INTEGER NOT NULL DEFAULT 0)')
         for status in ('NEW', 'TBR', 'READING', 'FINISHED'):
-            db.execute('INSERT INTO books VALUES (?, ?, ?)', (status, status, 'original'))
+            db.execute('INSERT INTO books(uriString, readingStatus, title) VALUES (?, ?, ?)', (status, status, 'original'))
         for status in ('NEW', 'TBR', 'READING', 'FINISHED'):
             db.execute(queries[0], {'uri': status})
         self.assertEqual(db.execute('SELECT readingStatus FROM books ORDER BY rowid').fetchall(),

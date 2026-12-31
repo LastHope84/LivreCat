@@ -21,7 +21,7 @@ SCHEMA = '''
 CREATE TABLE books (
     id INTEGER PRIMARY KEY, uriString TEXT UNIQUE, title TEXT, author TEXT,
     publisher TEXT, series TEXT, tags TEXT,
-    sourceFormat TEXT, lastOpenedAt INTEGER
+    sourceFormat TEXT, lastOpenedAt INTEGER, journalOnly INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE conversion_links (sourceBookId INTEGER, outputBookId INTEGER);
 CREATE VIRTUAL TABLE books_fts USING fts4(content=`books`, author, publisher, series, tags, title);
@@ -79,7 +79,7 @@ class SourceFormatSqlTest(unittest.TestCase):
 
 class SourceFormatWiringTest(unittest.TestCase):
     def test_schema_migration_adds_source_format(self):
-        self.assertEqual(VERSION, 20)
+        self.assertEqual(VERSION, 22)
         self.assertIn('val sourceFormat: String? = null', DB)
         self.assertIn('Migration(14, 15)', DB)
         self.assertIn('M1415', DB)

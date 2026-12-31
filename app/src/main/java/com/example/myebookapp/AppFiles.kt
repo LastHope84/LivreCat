@@ -15,12 +15,29 @@ object AppFiles {
         }
     }
 
-    fun delete(context: Context, book: BookEntity): Boolean {
+    /**
+     * Copies a book's cover to a journal-specific file before the book leaves
+     * the library, so the journal page keeps its cover independently.
+     */
+    fun preserveJournalCover(context: Context, book: BookEntity): String? {
+        val src = book.coverPath?.takeIf { it.isNotBlank() }?.let(::File) ?: return null
+        if (!src.exists()) return null
+        val dir = File(context.filesDir, "covers").apply { mkdirs() }
+        val ext = src.extension.ifBlank { "jpg" }
+        val dst = File(dir, "journal-${book.id}.$ext")
+        if (src.absolutePath == dst.absolutePath) return dst.absolutePath
+        return runCatching {
+            src.copyTo(dst, overwrite = true)
+            dst.absolutePath
+        }.getOrNull()
+    }
+
+    fun delete(context: Context, book: BookEntity, keepCover: Boolean = false): Boolean {
         if (!isAppOwned(context, book.uriString)) return false
         val path = Uri.parse(book.uriString).path ?: return false
         val file = File(path)
         if (file.exists() && !file.delete()) return false
-        book.coverPath?.let { runCatching { File(it).delete() } }
+        if (!keepCover) book.coverPath?.let { runCatching { File(it).delete() } }
         book.exportCoverPath?.let { runCatching { File(it).delete() } }
         return true
     }

@@ -61,7 +61,7 @@ internal object JournalExport {
 
     internal fun journalCsv(books: List<BookEntity>, quotesByBook: Map<Long, List<QuoteEntity>>): String {
         val rows = ArrayList<List<String>>()
-        rows += listOf("Title", "Author", "Rating", "Status", "Progress %", "Notes", "Favorite quotes")
+        rows += listOf("Title", "Author", "Rating", "Status", "Progress %", "Notes", "Thoughts & opinions", "Favorite quotes")
         for (book in books) {
             val quotes = quotesByBook[book.id].orEmpty()
             rows += listOf(
@@ -71,6 +71,7 @@ internal object JournalExport {
                 journalStatusLabel(book),
                 displayedProgressPercent(book).toString(),
                 book.journalNotes.orEmpty(),
+                book.journalOpinion.orEmpty(),
                 quotes.joinToString(" | ") { quote ->
                     val base = "\u201C${quote.text.replace('"', '\'')}\u201D"
                     if (!quote.note.isNullOrBlank()) "$base — note: ${quote.note}" else base
@@ -222,6 +223,15 @@ internal object JournalExport {
                 writer.paragraph(notes, bodyPaint, 14.5f, spaceAfter = 12f)
             }
 
+            writer.ensureRoom(48f)
+            writer.paragraph("Thoughts & opinions", headingPaint, 18f, spaceAfter = 3f)
+            val opinion = book.journalOpinion.orEmpty().trim()
+            if (opinion.isEmpty()) {
+                writer.paragraph("No thoughts yet.", faintPaint, 14f, spaceAfter = 12f)
+            } else {
+                writer.paragraph(opinion, bodyPaint, 14.5f, spaceAfter = 12f)
+            }
+
             val quotes = quotesByBook[book.id].orEmpty()
             if (quotes.isNotEmpty()) {
                 writer.ensureRoom(48f)
@@ -231,7 +241,7 @@ internal object JournalExport {
                     if (!quote.note.isNullOrBlank()) line += " — ${quote.note}"
                     writer.paragraph(line, quotePaint, 14f, indent = 6f, spaceAfter = 6f)
                 }
-            } else if (notes.isEmpty() && book.rating == 0) {
+            } else if (notes.isEmpty() && opinion.isEmpty() && book.rating == 0) {
                 writer.space(4f)
                 writer.paragraph("An empty page, waiting for your thoughts.", faintPaint, 14f, spaceAfter = 6f)
             }

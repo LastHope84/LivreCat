@@ -1770,6 +1770,7 @@ onS = {
 onK = { sendToKindle(b) }, onC = { convertBook(b) },
 onDel = {
     scp.launch(Dispatchers.IO) {
+        if (b.inJournal) AppFiles.preserveJournalCover(ctx, b)?.let { dao.setCoverPath(b.id, it) }
         dao.removeBooks(
             listOf(RemovedBook(b.uriString, bookIdentity(b.uriString), b.fileName, System.currentTimeMillis())),
             listOf(b.id)
@@ -1922,8 +1923,14 @@ deleteFileBook?.let { target ->
         title = { Text("Delete file?") },
         text = {
             Text(
-                "This permanently deletes the app's working copy of \"${target.title}\" and removes its library entry. " +
-                    "A copy saved in Downloads/MyEbookApp is not removed. Your original download or source folder file is not touched. This cannot be undone."
+                (if (target.inJournal) {
+                    "This permanently deletes the app's working copy of \"${target.title}\" and removes its library entry. " +
+                        "Its reading journal page, cover, rating, notes, thoughts, opinions and quotes stay in the journal. " +
+                        "A copy saved in Downloads/MyEbookApp is not removed. Your original download or source folder file is not touched. This cannot be undone."
+                } else {
+                    "This permanently deletes the app's working copy of \"${target.title}\" and removes its library entry. " +
+                        "A copy saved in Downloads/MyEbookApp is not removed. Your original download or source folder file is not touched. This cannot be undone."
+                })
             )
         },
         confirmButton = {
@@ -1931,11 +1938,13 @@ deleteFileBook?.let { target ->
                 deleteFileBook = null
                 scp.launch {
                     val deleted = withContext(Dispatchers.IO) {
-                        if (!AppFiles.delete(ctx, target)) {
+                        val journalCover = if (target.inJournal) AppFiles.preserveJournalCover(ctx, target) else null
+                        if (!AppFiles.delete(ctx, target, keepCover = target.inJournal && journalCover == null)) {
                             false
                         } else {
                             try {
-                                dao.deleteById(target.id)
+                                if (journalCover != null) dao.setCoverPath(target.id, journalCover)
+                                dao.deleteOrDetachBook(target.id)
                                 true
                             } catch (e: Exception) {
                                 false
@@ -2358,7 +2367,7 @@ bulkRemoveConfirm.let { if (it) {
     AlertDialog(
         onDismissRequest={ if (!removingSelected) bulkRemoveConfirm=false },
         title={Text("Remove ${selIds.size} books from the library?")},
-        text={Text("This removes their library entries, not the ebook files. Reading progress, edits, favorites, shelf membership and saved quotes for these entries are removed too. You can restore them later in Settings, under Removed books.")},
+        text={Text("This removes their library entries, not the ebook files. Books in the reading journal keep their journal page, cover, rating, notes, thoughts, opinions and quotes. Other reading progress, edits, favorites, shelf membership and saved quotes for these entries are removed too. You can restore them later in Settings, under Removed books.")},
         confirmButton={
             TextButton(enabled=!removingSelected, onClick={
                 if (!removingSelected) {
@@ -2370,6 +2379,9 @@ bulkRemoveConfirm.let { if (it) {
                                 val books = dao.getByIds(ids)
                                 check(books.isNotEmpty() && books.size == ids.size) { "Some selected books are no longer in the library." }
                                 val now = System.currentTimeMillis()
+                                books.filter { it.inJournal }.forEach { book ->
+                                    AppFiles.preserveJournalCover(ctx, book)?.let { dao.setCoverPath(book.id, it) }
+                                }
                                 dao.removeBooks(
                                     books.map { RemovedBook(it.uriString, bookIdentity(it.uriString), it.fileName, now) },
                                     ids

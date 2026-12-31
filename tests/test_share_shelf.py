@@ -18,15 +18,15 @@ class ShareShelfSqlTest(unittest.TestCase):
         self.db = sqlite3.connect(':memory:')
         self.db.executescript('''
           CREATE TABLE books(id INTEGER PRIMARY KEY, title TEXT, author TEXT,
-            format TEXT, readingStatus TEXT, series TEXT, tags TEXT);
+            format TEXT, readingStatus TEXT, series TEXT, tags TEXT, journalOnly INTEGER NOT NULL DEFAULT 0);
           CREATE TABLE conversion_links(sourceBookId INTEGER PRIMARY KEY, outputBookId INTEGER);
-          INSERT INTO books VALUES(1, 'Hidden Original', 'Ada', 'EPUB', 'READING', 'Saga', 'magic');
-          INSERT INTO books VALUES(2, 'Visible One', 'Ada', 'EPUB', 'READING', 'Saga', 'magic');
-          INSERT INTO books VALUES(3, 'Other Format', 'Ada', 'PDF', 'READING', 'Saga', 'magic');
-          INSERT INTO books VALUES(4, 'Other Status', 'Ada', 'EPUB', 'NEW', 'Saga', 'magic');
-          INSERT INTO books VALUES(5, 'Other Series', 'Ada', 'EPUB', 'READING', 'Other', 'magic');
-          INSERT INTO books VALUES(6, 'Other Tag', 'Ada', 'EPUB', 'READING', 'Saga', 'scifi');
-          INSERT INTO books VALUES(7, 'Author Match', 'Zed', 'EPUB', 'READING', 'Saga', 'magic');
+          INSERT INTO books(id, title, author, format, readingStatus, series, tags) VALUES(1, 'Hidden Original', 'Ada', 'EPUB', 'READING', 'Saga', 'magic');
+          INSERT INTO books(id, title, author, format, readingStatus, series, tags) VALUES(2, 'Visible One', 'Ada', 'EPUB', 'READING', 'Saga', 'magic');
+          INSERT INTO books(id, title, author, format, readingStatus, series, tags) VALUES(3, 'Other Format', 'Ada', 'PDF', 'READING', 'Saga', 'magic');
+          INSERT INTO books(id, title, author, format, readingStatus, series, tags) VALUES(4, 'Other Status', 'Ada', 'EPUB', 'NEW', 'Saga', 'magic');
+          INSERT INTO books(id, title, author, format, readingStatus, series, tags) VALUES(5, 'Other Series', 'Ada', 'EPUB', 'READING', 'Other', 'magic');
+          INSERT INTO books(id, title, author, format, readingStatus, series, tags) VALUES(6, 'Other Tag', 'Ada', 'EPUB', 'READING', 'Saga', 'scifi');
+          INSERT INTO books(id, title, author, format, readingStatus, series, tags) VALUES(7, 'Author Match', 'Zed', 'EPUB', 'READING', 'Saga', 'magic');
           INSERT INTO conversion_links VALUES(1, 2);
         ''')
 
